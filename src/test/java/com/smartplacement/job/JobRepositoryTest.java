@@ -1,0 +1,155 @@
+package com.smartplacement.job;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.smartplacement.company.Company;
+import jakarta.persistence.EntityManager;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.springframework.data.domain.PageRequest;
+
+@DataJpaTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:job-repository-test;MODE=MySQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        "spring.jpa.show-sql=false",
+        "spring.flyway.enabled=false"
+})
+class JobRepositoryTest {
+
+    @Autowired
+    private JobRepository jobRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
+
+    private Company company;
+    private Company otherCompany;
+
+    @BeforeEach
+    void setUp() {
+        company = persistCompany("Acme");
+        otherCompany = persistCompany("Globex");
+
+        jobRepository.saveAll(List.of(
+                job("Java Engineer", "Remote", company, JobStatus.OPEN),
+                job("Data Analyst", "New York", company, JobStatus.CLOSED),
+                job("Product Designer", "Remote", otherCompany, JobStatus.OPEN)
+        ));
+        jobRepository.flush();
+    }
+
+    @Test
+    void derivedQueriesFilterStatusCompanyAndTitleOrLocation() {
+        assertEquals(2, jobRepository.findByStatus(JobStatus.OPEN).size());
+        assertEquals(2, jobRepository.findByCompany_Id(company.getId()).size());
+        assertEquals(
+                2,
+                jobRepository.findByTitleContainingIgnoreCaseOrLocationContainingIgnoreCase(
+                        "java", "remote").size());
+        assertEquals(2, jobRepository.findOpenJobs().size());
+    }
+
+    @Test
+    void searchJobsCombinesOptionalFiltersAndMatchesKeywordCaseInsensitively() {
+        assertEquals(
+                List.of("Java Engineer"),
+                jobRepository.searchJobs(JobStatus.OPEN, company.getId(), "JAVA")
+                        .stream()
+                        .map(Job::getTitle)
+                        .toList());
+        assertEquals(
+                List.of("Data Analyst"),
+                jobRepository.searchJobs(JobStatus.CLOSED, null, null)
+                        .stream()
+                        .map(Job::getTitle)
+                        .toList());
+        assertEquals(2, jobRepository.searchJobs(null, null, "remote").size());
+    }
+
+    @Test
+    void searchJobsFetchesCompanyWithoutPerResultQueriesAndSupportsBoundedPages() {
+        entityManager.clear();
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        List<Job> jobs = jobRepository.searchJobs(null, null, null);
+        List<String> companyNames = jobs.stream()
+                .map(job -> job.getCompany().getCompanyName())
+                .toList();
+
+        assertEquals(3, companyNames.size());
+        assertEquals(1, statistics.getPrepareStatementCount());
+
+        var page = jobRepository.searchJobs(null, company.getId(), null, PageRequest.of(0, 1));
+        assertEquals(2, page.getTotalElements());
+        assertEquals(1, page.getContent().size());
+        assertTrue(entityManager.getEntityManagerFactory()
+                .getPersistenceUnitUtil()
+                .isLoaded(page.getContent().getFirst(), "company"));
+    }
+
+    @Test
+    void lookupByIdAndCompanyIdDoesNotReturnAnotherCompaniesJob() {
+        Job companyJob = jobRepository.findByCompany_Id(company.getId()).getFirst();
+
+        assertTrue(jobRepository.findByIdAndCompany_Id(companyJob.getId(), company.getId()).isPresent());
+        assertTrue(jobRepository.findByIdAndCompany_Id(companyJob.getId(), otherCompany.getId()).isEmpty());
+    }
+
+    @Test
+    void countsJobTypesAcrossOpenAndClosedJobs() {
+        Job closedInternship = job("Past Internship", "Remote", company, JobStatus.CLOSED);
+        closedInternship.setJobType(JobType.INTERNSHIP);
+        jobRepository.saveAndFlush(closedInternship);
+
+        assertEquals(1, jobRepository.countByJobType(JobType.INTERNSHIP));
+        assertEquals(3, jobRepository.countByJobType(JobType.FULL_TIME));
+    }
+
+    @Test
+    void loadsOpenJobsWithCompaniesAndExcludesClosedJobs() {
+        List<Job> openJobs = jobRepository.findAllByStatusOrderByIdAsc(JobStatus.OPEN);
+
+        assertEquals(2, openJobs.size());
+        assertTrue(openJobs.get(0).getId() < openJobs.get(1).getId());
+        assertTrue(entityManager.getEntityManagerFactory()
+                .getPersistenceUnitUtil()
+                .isLoaded(openJobs.getFirst(), "company"));
+    }
+
+    private Company persistCompany(String name) {
+        Company saved = new Company();
+        saved.setCompanyName(name);
+        saved.setIndustry("Technology");
+        entityManager.persist(saved);
+        entityManager.flush();
+        return saved;
+    }
+
+    private Job job(String title, String location, Company jobCompany, JobStatus status) {
+        Job job = new Job();
+        job.setTitle(title);
+        job.setCompany(jobCompany);
+        job.setDescription("Role description");
+        job.setLocation(location);
+        job.setJobType(JobType.FULL_TIME);
+        job.setApplicationDeadline(LocalDate.now().plusDays(7));
+        job.setStatus(status);
+        return job;
+    }
+}
