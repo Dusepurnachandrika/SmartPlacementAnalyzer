@@ -70,6 +70,66 @@ src/
 
 The `student`, `job`, `company`, and `jobapplication` packages each contain the domain types, repositories, services, controllers, and DTOs for their area. Cross-cutting security is implemented in `security`; shared pagination and health responses are in `common`.
 
+## System Architecture
+
+The request path passes through the stateless Spring Security/JWT filter chain before reaching the REST controllers. Controllers bind and validate request DTOs, then delegate to domain services. Services use Spring Data JPA repositories to read and update MySQL. Flyway applies versioned schema migrations to that database.
+
+```mermaid
+flowchart TD
+    subgraph Clients["API clients"]
+        student["Student (STUDENT)"]
+        company["Company (COMPANY)"]
+        admin["Admin (ADMIN)"]
+    end
+
+    security["Spring Security and JWT Authentication"]
+    controllers["Spring Boot REST Controllers"]
+    requestHandling["Request DTOs, Validation and Exception Handling"]
+
+    student --> security
+    company --> security
+    admin --> security
+    security --> controllers
+    controllers --> requestHandling
+
+    subgraph Business["Business modules"]
+        auth["Authentication and User Management"]
+        studentManagement["Student Management and Skills"]
+        companyManagement["Company Management"]
+        jobManagement["Job Management"]
+        applications["Job Applications and Status History"]
+        matching["Skill Matching and Recommendations"]
+        learning["Learning Roadmap and Progress Tracking"]
+        analytics["Placement Analytics and Performance History"]
+    end
+
+    requestHandling --> auth
+    requestHandling --> studentManagement
+    requestHandling --> companyManagement
+    requestHandling --> jobManagement
+    requestHandling --> applications
+    requestHandling --> matching
+    requestHandling --> learning
+    requestHandling --> analytics
+
+    repositories["Spring Data JPA Repositories"]
+    mysql[(MySQL Database)]
+    flyway["Flyway Migrations V1–V6"]
+
+    auth --> repositories
+    studentManagement --> repositories
+    companyManagement --> repositories
+    jobManagement --> repositories
+    applications --> repositories
+    matching --> repositories
+    learning --> repositories
+    analytics --> repositories
+
+    repositories -->|Queries and updates| mysql
+    mysql -->|Query results| repositories
+    flyway -->|Applies schema changes| mysql
+```
+
 ## Database design
 
 Flyway owns schema creation and evolution. Migrations are stored in `src/main/resources/db/migration`; Hibernate is configured with `spring.jpa.hibernate.ddl-auto: none` and does not create or update the schema.
