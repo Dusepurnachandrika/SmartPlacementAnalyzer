@@ -220,96 +220,97 @@ The default allowed CORS origin is `http://localhost:5173`. Configure `APP_CORS_
 
 ## API reference
 
-Protected endpoints require:
+The local API base URL is `http://localhost:8080`. Protected endpoints require a JWT bearer token in the `Authorization` header:
 
 ```http
 Authorization: Bearer <access-token>
 ```
 
-`<access-token>` is a placeholder for the JWT returned by login. Request validation errors and access errors are handled by the API; do not send ownership identifiers to self-service endpoints.
+Replace `<access-token>` with the `accessToken` returned by login. It is a placeholder, not a real token. Public registration, login, and health requests do not require a JWT. Each endpoint table states whether bearer authentication is required and which roles may call it.
 
-### Health and authentication
+### Authentication
 
-| Method | Path | Authorization | Description |
-|---|---|---|---|
-| GET | `/api/health` | Public | Returns service health. |
-| POST | `/api/auth/register` | Public | Registers a student account and linked student profile. Duplicate registration responses are deliberately generic. |
-| POST | `/api/auth/login` | Public | Authenticates credentials and returns a JWT bearer token. |
-| POST | `/api/admin/company-users` | ADMIN | Creates a COMPANY user account; company ownership is assigned separately. |
+| Method | Path | JWT required | Role | Query parameters / request body | Purpose |
+|---|---|---|---|---|---|
+| GET | `/api/health` | No | Public | None | Returns the service health status. |
+| POST | `/api/auth/register` | No | Public | JSON: `fullName`, `email`, `password` | Creates a STUDENT account and linked student profile. |
+| POST | `/api/auth/login` | No | Public | JSON: `email`, `password` | Authenticates a user and returns a JWT access token. |
 
 Registration request:
 
 ```json
 {
-  "fullName": "Alex Student",
-  "email": "alex@example.com",
-  "password": "<8-to-72-character password>"
+  "fullName": "<student-name>",
+  "email": "<student-email>",
+  "password": "<8-to-72-character-password>"
 }
 ```
 
-Public registration always creates a `STUDENT`; the request cannot assign a privileged role.
+Successful registration returns HTTP `202 Accepted`:
 
-### Companies
+```json
+{
+  "message": "If registration can be completed, the account is now available."
+}
+```
 
-| Method | Path | Authorization | Description |
-|---|---|---|---|
-| GET | `/api/companies` | STUDENT, ADMIN | Lists companies. |
-| GET | `/api/companies/{id}` | STUDENT, ADMIN | Gets a company by ID. |
-| POST | `/api/companies` | ADMIN | Creates a company. |
-| PUT | `/api/companies/{id}` | ADMIN | Updates a company. |
-| PUT | `/api/companies/{id}/owner` | ADMIN | Assigns an existing COMPANY user as owner. Request body includes `userId`. |
-| DELETE | `/api/companies/{id}` | ADMIN | Deletes a company when database constraints permit. |
+When the initial duplicate-email check detects an existing email, the API returns the same generic HTTP status and message to avoid revealing account existence. Concurrent registration conflicts are not guaranteed to produce the same response. Registration always creates a `STUDENT`; the request cannot assign a privileged role.
 
-### Jobs
+Login request:
 
-| Method | Path | Authorization | Description |
-|---|---|---|---|
-| GET | `/api/jobs` | STUDENT, COMPANY, ADMIN | Searches jobs; optional `status`, `companyId`, and `keyword` filters. |
-| GET | `/api/jobs/page` | STUDENT, COMPANY, ADMIN | Paginated job search with the same filters; `page` defaults to 0 and `size` to 20, with a maximum size of 100. |
-| GET | `/api/jobs/{id}` | STUDENT, COMPANY, ADMIN | Gets a job. COMPANY users are restricted to jobs for their assigned company. |
-| GET | `/api/jobs/{jobId}/skill-match` | STUDENT | Compares the student's skills with the job's required skills. |
-| POST | `/api/jobs` | COMPANY, ADMIN | Creates a job. A COMPANY user is assigned to their own company; ADMIN supplies `companyId`. |
-| PUT | `/api/jobs/{id}` | COMPANY, ADMIN | Updates a job; company ownership is enforced for COMPANY users. |
-| DELETE | `/api/jobs/{id}` | COMPANY, ADMIN | Deletes a job; company ownership is enforced for COMPANY users. |
+```json
+{
+  "email": "<student-email>",
+  "password": "<account-password>"
+}
+```
 
-### Applications
+Representative login response:
 
-| Method | Path | Authorization | Description |
-|---|---|---|---|
-| POST | `/api/applications` | STUDENT | Applies to an open job. Duplicate applications are rejected. |
-| GET | `/api/applications` | STUDENT, COMPANY, ADMIN | Lists applications visible to the caller. |
-| GET | `/api/applications/page` | STUDENT, COMPANY, ADMIN | Paginated application list; `page` defaults to 0 and `size` to 20, with a maximum size of 100. |
-| GET | `/api/applications/{id}` | STUDENT, COMPANY, ADMIN | Gets an application subject to student/company ownership checks. |
-| PATCH | `/api/applications/{id}/status` | COMPANY, ADMIN | Reviews a pending application as `SHORTLISTED` or `REJECTED`. |
-| PATCH | `/api/applications/{id}/withdraw` | STUDENT | Withdraws the student's own pending application. |
+```json
+{
+  "accessToken": "<jwt-access-token>",
+  "tokenType": "Bearer",
+  "expiresIn": 3600,
+  "userId": 123,
+  "fullName": "<student-name>",
+  "email": "<student-email>",
+  "role": "STUDENT"
+}
+```
 
-Successful application creation and status changes are recorded with status-history events in the same transaction. Only pending applications can be reviewed or withdrawn.
+Send the returned token with each protected request:
 
-### Students
+```http
+Authorization: Bearer <jwt-access-token>
+```
 
-| Method | Path | Authorization | Description |
-|---|---|---|---|
-| GET | `/api/students` | STUDENT, ADMIN | A STUDENT receives their own profile; ADMIN can list student profiles. |
-| GET | `/api/students/{id}` | STUDENT, ADMIN | Gets the caller's own profile or, for ADMIN, the specified profile. |
-| POST | `/api/students` | ADMIN | Creates a student profile. |
-| PUT | `/api/students/{id}` | STUDENT, ADMIN | Updates the caller's own profile or, for ADMIN, the specified profile. |
-| DELETE | `/api/students/{id}` | ADMIN | Deletes a student profile when database constraints permit. |
-| GET | `/api/students/me/skills` | STUDENT | Gets the authenticated student's skills. |
-| PUT | `/api/students/me/skills` | STUDENT | Replaces the authenticated student's skills. Accepts up to 50 names, each trimmed and limited to 80 characters; an empty list clears the set. |
-| GET | `/api/students/me/dashboard` | STUDENT | Gets the placement-readiness and application dashboard. |
-| GET | `/api/students/me/skill-recommendations` | STUDENT | Gets skill gaps inferred from open jobs. |
-| GET | `/api/students/me/learning-roadmap` | STUDENT | Gets a personalized roadmap for currently recommended skills and current progress. |
-| PUT | `/api/students/me/learning-roadmap/progress` | STUDENT | Updates progress for a currently recommended skill. |
-| GET | `/api/students/me/placement-analytics` | STUDENT | Gets application, trend, shortlisting-rate, and learning statistics. |
-| GET | `/api/students/me/application-history` | STUDENT | Gets paginated application details and recorded status transitions. |
-| GET | `/api/students/me/learning-progress-history` | STUDENT | Gets paginated learning-progress transitions. |
+### Student
 
-Self-service endpoints resolve the student profile from the authenticated JWT principal; request bodies do not select a student or actor. History endpoints accept `page` (default 0) and `size` (default 20, maximum 100).
+| Method | Path | JWT required | Role | Query parameters / request body | Purpose |
+|---|---|---|---|---|---|
+| GET | `/api/students` | Yes | STUDENT (own profile), ADMIN (all profiles) | None | Returns a list of StudentResponse objects. STUDENT receives a list containing only their own profile; ADMIN receives all student profiles. |
+| GET | `/api/students/{id}` | Yes | STUDENT (own profile), ADMIN | Path: `id` | Reads the caller's own profile or an ADMIN-selected profile. |
+| POST | `/api/students` | Yes | ADMIN | `StudentRequest`: `fullName`, `email`, optional `phone`, `branch`, `graduationYear`, `cgpa` | Creates a student profile. |
+| PUT | `/api/students/{id}` | Yes | STUDENT (own profile), ADMIN | Path: `id`; `StudentRequest` body | Updates the caller's own profile or an ADMIN-selected profile. |
+| DELETE | `/api/students/{id}` | Yes | ADMIN | Path: `id` | Deletes a student profile when database constraints permit. |
+| GET | `/api/students/me/skills` | Yes | STUDENT | None | Gets the authenticated student's saved skills. |
+| PUT | `/api/students/me/skills` | Yes | STUDENT | JSON: `skills` (maximum 50 names) | Replaces the authenticated student's skill list; `[]` clears it. |
+| GET | `/api/students/me/dashboard` | Yes | STUDENT | None | Gets readiness, job-match, application, and missing-skill summaries. |
+| GET | `/api/students/me/skill-recommendations` | Yes | STUDENT | None | Gets missing skills ranked by open-job demand, with example jobs. |
+| GET | `/api/students/me/learning-roadmap` | Yes | STUDENT | None | Gets recommended skills, learning plans, and current progress. |
+| PUT | `/api/students/me/learning-roadmap/progress` | Yes | STUDENT | JSON: `skillName`, `status` | Updates progress for a currently recommended skill. |
+| GET | `/api/students/me/placement-analytics` | Yes | STUDENT | Optional: `from`, `to`, `interval` | Gets application counts and trends, shortlisting rate, and learning statistics. |
+| GET | `/api/students/me/application-history` | Yes | STUDENT | Optional: `page`, `size` | Gets a page of the caller's applications and recorded status transitions. |
+| GET | `/api/students/me/learning-progress-history` | Yes | STUDENT | Optional: `page`, `size` | Gets a page of the caller's learning-progress transitions. |
 
-Update skills:
+Self-service routes resolve the student profile from the authenticated JWT principal; request bodies do not select a student or actor. Skill names are trimmed, limited to 80 characters, and normalized case-insensitively; duplicate names are coalesced.
+
+Manage skills:
 
 ```http
 PUT /api/students/me/skills
+Authorization: Bearer <jwt-access-token>
 Content-Type: application/json
 ```
 
@@ -319,7 +320,231 @@ Content-Type: application/json
 }
 ```
 
-Update a recommended skill's learning progress:
+Representative response (also returned by `GET /api/students/me/skills`):
+
+```json
+{
+  "skills": ["Java", "MySQL", "Spring Boot"]
+}
+```
+
+### Company
+
+| Method | Path | JWT required | Role | Query parameters / request body | Purpose |
+|---|---|---|---|---|---|
+| GET | `/api/companies` | Yes | STUDENT, ADMIN | None | Lists company profiles. |
+| GET | `/api/companies/{id}` | Yes | STUDENT, ADMIN | Path: `id` | Gets a company profile. |
+| POST | `/api/companies` | Yes | ADMIN | `CompanyRequest`: `companyName`, `industry`, optional `website`, `location`, `description` | Creates a company profile. |
+| PUT | `/api/companies/{id}` | Yes | ADMIN | Path: `id`; `CompanyRequest` body | Updates a company profile. |
+| PUT | `/api/companies/{id}/owner` | Yes | ADMIN | Path: `id`; JSON: `userId` | Assigns an existing COMPANY user as the company's owner. |
+| DELETE | `/api/companies/{id}` | Yes | ADMIN | Path: `id` | Deletes a company when database constraints permit. |
+
+COMPANY users do not have access to company-profile read endpoints. Their job and application operations are scoped to their assigned company.
+
+Company creation request:
+
+```json
+{
+  "companyName": "<company-name>",
+  "industry": "<industry>",
+  "website": "https://<company-domain>",
+  "location": "<location>",
+  "description": "<company-description>"
+}
+```
+
+### Jobs
+
+| Method | Path | JWT required | Role | Query parameters / request body | Purpose |
+|---|---|---|---|---|---|
+| GET | `/api/jobs` | Yes | STUDENT, COMPANY, ADMIN | Optional: `status`, `companyId`, `keyword` | Searches jobs. COMPANY results are restricted to the assigned company. |
+| GET | `/api/jobs/page` | Yes | STUDENT, COMPANY, ADMIN | Optional: `status`, `companyId`, `keyword`, `page`, `size` | Paginated version of job search. |
+| GET | `/api/jobs/{id}` | Yes | STUDENT, COMPANY, ADMIN | Path: `id` | Gets a job; COMPANY users can access only their assigned company's jobs. |
+| GET | `/api/jobs/{jobId}/skill-match` | Yes | STUDENT | Path: `jobId` | Compares the caller's skills with the job's required skills. |
+| POST | `/api/jobs` | Yes | COMPANY, ADMIN | `JobRequest` body | Creates a job. COMPANY uses its assigned company; ADMIN supplies `companyId`. |
+| PUT | `/api/jobs/{id}` | Yes | COMPANY, ADMIN | Path: `id`; `JobRequest` body | Updates a job, with company ownership checks for COMPANY users. |
+| DELETE | `/api/jobs/{id}` | Yes | COMPANY, ADMIN | Path: `id` | Deletes a job, with company ownership checks for COMPANY users. |
+
+Search `status` values are `OPEN` and `CLOSED`; `companyId` must be positive. The unpaginated route returns a list. Use `/api/jobs/page` for bounded results; `page` defaults to 0 and must be non-negative, and `size` defaults to 20 and must be between 1 and 100. COMPANY searches are always restricted to the assigned company, regardless of a supplied `companyId`.
+
+Paginated job request:
+
+```http
+GET /api/jobs/page?status=OPEN&keyword=Java&page=0&size=20
+Authorization: Bearer <jwt-access-token>
+```
+
+Representative paginated response:
+
+```json
+{
+  "content": [
+    {
+      "id": 101,
+      "title": "<job-title>",
+      "companyId": 25,
+      "description": "<job-description>",
+      "location": "<location>",
+      "jobType": "FULL_TIME",
+      "minimumCgpa": 7.0,
+      "requiredSkills": "Java,Spring Boot,MySQL",
+      "salaryMin": 50000.00,
+      "salaryMax": 80000.00,
+      "applicationDeadline": "2027-01-31",
+      "status": "OPEN",
+      "createdAt": "2026-12-01T10:00:00"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "hasNext": false,
+  "hasPrevious": false
+}
+```
+
+`JobRequest` requires `title`, `description`, `location`, `jobType`, `applicationDeadline`, and `status`. `companyId`, `minimumCgpa`, `requiredSkills`, `salaryMin`, and `salaryMax` are optional in the DTO; `companyId` is required for ADMIN-created jobs and ignored in favor of the assigned company for COMPANY users. Job types are `FULL_TIME`, `INTERNSHIP`, and `PART_TIME`. The deadline must be today or later, salary values cannot be negative, and `salaryMax` cannot be less than `salaryMin`.
+
+Company job creation request (COMPANY role; `companyId` is assigned by the server):
+
+```http
+POST /api/jobs
+Authorization: Bearer <jwt-access-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "title": "<job-title>",
+  "description": "<job-description>",
+  "location": "<location>",
+  "jobType": "FULL_TIME",
+  "minimumCgpa": 7.0,
+  "requiredSkills": "Java,Spring Boot,MySQL",
+  "salaryMin": 50000.00,
+  "salaryMax": 80000.00,
+  "applicationDeadline": "2027-01-31",
+  "status": "OPEN"
+}
+```
+
+Job creation returns HTTP `201 Created` with a `JobResponse` containing the job fields shown in the paginated listing example above.
+
+Representative job skill-match response:
+
+```json
+{
+  "jobId": 101,
+  "jobTitle": "<job-title>",
+  "totalRequiredSkills": 3,
+  "matchedSkills": ["Java", "MySQL"],
+  "missingSkills": ["Spring Boot"],
+  "matchedCount": 2,
+  "missingCount": 1,
+  "matchPercentage": 66.67
+}
+```
+
+### Job Applications
+
+| Method | Path | JWT required | Role | Query parameters / request body | Purpose |
+|---|---|---|---|---|---|
+| POST | `/api/applications` | Yes | STUDENT | JSON: `jobId` | Applies to an open job; a student may apply to a given job once. |
+| GET | `/api/applications` | Yes | STUDENT, COMPANY, ADMIN | None | Lists applications visible to the caller. |
+| GET | `/api/applications/page` | Yes | STUDENT, COMPANY, ADMIN | Optional: `page`, `size` | Paginated version of the application list. |
+| GET | `/api/applications/{id}` | Yes | STUDENT, COMPANY, ADMIN | Path: `id` | Gets an application subject to student/company ownership checks. |
+| PATCH | `/api/applications/{id}/status` | Yes | COMPANY, ADMIN | Path: `id`; JSON: `status` | Reviews a pending application as `SHORTLISTED` or `REJECTED`. |
+| PATCH | `/api/applications/{id}/withdraw` | Yes | STUDENT | Path: `id`; no body | Withdraws the student's own pending application. |
+
+Students see their own applications, COMPANY users see applications for their assigned company's jobs, and ADMIN can see all. The unpaginated endpoint returns a list. `/api/applications/page` defaults to `page=0` and `size=20`; page must be non-negative and size must be from 1 to 100. The response includes `content`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`, and `hasPrevious`.
+
+Apply request:
+
+```http
+POST /api/applications
+Authorization: Bearer <jwt-access-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "jobId": 101
+}
+```
+
+Representative response:
+
+```json
+{
+  "applicationId": 501,
+  "studentId": 42,
+  "studentName": "<student-name>",
+  "jobId": 101,
+  "jobTitle": "<job-title>",
+  "companyId": 25,
+  "companyName": "<company-name>",
+  "status": "PENDING",
+  "appliedAt": "2026-12-07T10:15:00",
+  "updatedAt": "2026-12-07T10:15:00"
+}
+```
+
+Application creation and successful status changes record transition-history events in the same transaction. A company owner or ADMIN can update a pending application:
+
+```http
+PATCH /api/applications/501/status
+Authorization: Bearer <jwt-access-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "status": "SHORTLISTED"
+}
+```
+
+The status-update response uses the same `ApplicationResponse` fields shown above, with the new status. Only `SHORTLISTED` and `REJECTED` are accepted for review; only `PENDING` applications can be reviewed or withdrawn.
+
+### Admin
+
+| Method | Path | JWT required | Role | Query parameters / request body | Purpose |
+|---|---|---|---|---|---|
+| POST | `/api/admin/company-users` | Yes | ADMIN | `RegistrationRequest`: `fullName`, `email`, `password` | Creates a COMPANY user account. Assign its company separately with `PUT /api/companies/{id}/owner` (listed under Company). |
+
+This request uses the registration validation limits: name up to 100 characters, valid email up to 254 characters, and password from 8 to 72 characters. It returns HTTP `201 Created` with `id`, `fullName`, `email`, and `role`.
+
+### Learning roadmap and progress examples
+
+`GET /api/students/me/learning-roadmap` requires STUDENT and a JWT. It returns recommended skills, priorities, learning levels, estimates, objectives, resources, and progress. Skills without saved progress are represented as `NOT_STARTED`.
+
+Representative roadmap response:
+
+```json
+{
+  "studentName": "<student-name>",
+  "totalRecommendedSkills": 1,
+  "totalEstimatedDurationDays": 7,
+  "roadmap": [
+    {
+      "skillName": "Java",
+      "priority": "HIGH",
+      "learningLevel": "BEGINNER",
+      "estimatedDurationDays": 7,
+      "description": "<learning-plan-description>",
+      "learningObjectives": ["<learning-objective>"],
+      "learningResources": [],
+      "progressStatus": "NOT_STARTED"
+    }
+  ],
+  "completedSkills": 0,
+  "inProgressSkills": 0,
+  "notStartedSkills": 1,
+  "progressPercentage": 0.00
+}
+```
+
+Update a currently recommended skill using `PUT /api/students/me/learning-roadmap/progress` (STUDENT, JWT required):
 
 ```json
 {
@@ -328,9 +553,152 @@ Update a recommended skill's learning progress:
 }
 ```
 
-For analytics, optional query parameters are `from=YYYY-MM-DD`, `to=YYYY-MM-DD`, and `interval=DAY|WEEK|MONTH` (default `MONTH`). Date boundaries are inclusive and apply to submission dates (`appliedAt`); status counts use each matching application's current status. The shortlisting rate is `SHORTLISTED / (SHORTLISTED + REJECTED) × 100`; pending and withdrawn applications are excluded, and a zero denominator produces a rate of zero. Learning statistics use current recommended skills and are independent of the application date filter.
+Allowed progress statuses are `NOT_STARTED`, `IN_PROGRESS`, and `COMPLETED`. The response is:
 
-Analytics and history responses explicitly indicate that older status/progress transitions may be missing. Legacy transitions are not reconstructed.
+```json
+{
+  "skillName": "Java",
+  "progressStatus": "IN_PROGRESS"
+}
+```
+
+Successful progress updates also write a learning-progress transition-history event in the same transaction.
+
+### Placement analytics and history examples
+
+`GET /api/students/me/placement-analytics` requires STUDENT and a JWT. Optional query parameters are `from=YYYY-MM-DD`, `to=YYYY-MM-DD`, and `interval=DAY|WEEK|MONTH` (default `MONTH`). Date boundaries are inclusive and filter by application submission date (`appliedAt`); status counts use current statuses. The shortlisting rate is `SHORTLISTED / (SHORTLISTED + REJECTED) × 100`; pending and withdrawn applications are excluded, and both the denominator and rate are returned. Learning statistics use current recommended skills and are independent of the date range.
+
+Example request:
+
+```http
+GET /api/students/me/placement-analytics?from=2026-12-01&to=2026-12-31&interval=WEEK
+Authorization: Bearer <jwt-access-token>
+```
+
+Representative response:
+
+```json
+{
+  "studentName": "<student-name>",
+  "from": "2026-12-01",
+  "to": "2026-12-31",
+  "dateBoundariesInclusive": true,
+  "dateFilterSemantics": "from and to are inclusive appliedAt dates; application status counts use current statuses for matching submissions; learning statistics use current recommended skills and are independent of these dates.",
+  "interval": "WEEK",
+  "totalApplications": 3,
+  "pendingApplications": 1,
+  "shortlistedApplications": 1,
+  "rejectedApplications": 1,
+  "withdrawnApplications": 0,
+  "shortlistingRateDenominator": 2,
+  "shortlistingRate": 50.00,
+  "submissionTrends": [
+    {
+      "periodStart": "2026-11-30",
+      "applicationCount": 2
+    }
+  ],
+  "learningProgress": {
+    "totalRecommendedSkills": 3,
+    "completedSkills": 1,
+    "inProgressSkills": 1,
+    "notStartedSkills": 1,
+    "completionPercentage": 33.33
+  },
+  "historyCoverage": {
+    "legacyApplicationStatusTransitionsAvailable": false,
+    "legacyLearningProgressTransitionsAvailable": false,
+    "details": "Application submission dates remain available from appliedAt. Application status and learning progress transitions are available only from when history recording began; legacy transitions are not reconstructed."
+  }
+}
+```
+
+Student history endpoints require STUDENT and a JWT:
+
+| Endpoint | Parameters | Ordering |
+|---|---|---|
+| `GET /api/students/me/application-history` | `page` defaults to 0; `size` defaults to 20 and must be 1–100 | Applications by `appliedAt` descending, then ID descending; each entry's transitions are oldest first. |
+| `GET /api/students/me/learning-progress-history` | `page` defaults to 0; `size` defaults to 20 and must be 1–100 | `changedAt` descending, then history ID descending. |
+
+Both return `content`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`, and `hasPrevious`. History responses also include `legacyTransitionsMayBeMissing`; it is `true` because earlier transitions were not backfilled.
+
+Representative application-history response:
+
+```json
+{
+  "content": [
+    {
+      "applicationId": 501,
+      "jobId": 101,
+      "jobTitle": "<job-title>",
+      "companyId": 25,
+      "companyName": "<company-name>",
+      "currentStatus": "SHORTLISTED",
+      "appliedAt": "2026-12-07T10:15:00",
+      "updatedAt": "2026-12-08T11:00:00",
+      "statusHistory": [
+        {
+          "fromStatus": null,
+          "toStatus": "PENDING",
+          "changedAt": "2026-12-07T10:15:00"
+        },
+        {
+          "fromStatus": "PENDING",
+          "toStatus": "SHORTLISTED",
+          "changedAt": "2026-12-08T11:00:00"
+        }
+      ]
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "hasNext": false,
+  "hasPrevious": false,
+  "legacyTransitionsMayBeMissing": true
+}
+```
+
+Representative learning-progress-history response:
+
+```json
+{
+  "content": [
+    {
+      "skillName": "Java",
+      "previousStatus": null,
+      "newStatus": "IN_PROGRESS",
+      "changedAt": "2026-12-07T10:30:00",
+      "actorUserId": 42
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "hasNext": false,
+  "hasPrevious": false,
+  "legacyTransitionsMayBeMissing": true
+}
+```
+
+History coverage starts when transition recording was introduced. Legacy application or learning-progress transitions are not reconstructed.
+
+### Common HTTP statuses and errors
+
+Successful operations commonly return `200 OK` for reads and updates, `201 Created` for resource creation, `202 Accepted` for public student registration, and `204 No Content` for deletes.
+
+| Status | Meaning in this API |
+|---|---|
+| `400 Bad Request` | Request validation failed, JSON could not be read, a date or pagination value is invalid, or the request contains an invalid business input. |
+| `401 Unauthorized` | A protected request lacks authentication, the JWT is invalid or expired, or login credentials are incorrect. |
+| `403 Forbidden` | The authenticated role is not permitted to perform the operation or an access check denies it. |
+| `404 Not Found` | A requested student, company, job, application, or required profile does not exist. Ownership-scoped lookups may return 404 rather than disclose another user's resource. |
+| `409 Conflict` | A duplicate student-profile email, duplicate application, incompatible application transition, or company-owner conflict prevents the change. Public duplicate student registration is the exception: it returns the same generic `202` response. |
+| `503 Service Unavailable` | JWT signing/authentication is not configured correctly, such as a missing or too-short signing secret. |
+
+Authentication/security handlers return a JSON `message`. Domain validation and resource handlers generally return Spring `ProblemDetail` responses with a status and detail. Error details are not uniform across all modules.
 
 ## Testing
 
