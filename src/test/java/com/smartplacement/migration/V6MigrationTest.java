@@ -47,6 +47,7 @@ class V6MigrationTest {
                 .locations("classpath:db/migration")
                 .baselineOnMigrate(true)
                 .baselineVersion(MigrationVersion.fromVersion("5"))
+                .target(MigrationVersion.fromVersion("6"))
                 .load();
         flyway.migrate();
     }

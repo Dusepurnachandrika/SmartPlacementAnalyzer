@@ -22,7 +22,17 @@ spring:
 # React dev server. CORS is wired in the security module.
 app:
   cors:
-    allowed-origins: http://localhost:5173
+    allowed-origins: "http://localhost:5173,http://localhost:5174"
   jwt:
     secret: ${JWT_SECRET:}
     expiration-seconds: 3600
+  coding:
+    execution:
+      piston-base-url: ${PISTON_BASE_URL:http://localhost:2000}
+      connect-timeout-ms: ${PISTON_CONNECT_TIMEOUT_MS:1000}
+      response-timeout-ms: ${PISTON_RESPONSE_TIMEOUT_MS:15000}
+      compile-timeout-ms: ${PISTON_COMPILE_TIMEOUT_MS:10000}
+      run-timeout-ms: ${PISTON_RUN_TIMEOUT_MS:3000}
+      compile-memory-limit-mb: ${PISTON_COMPILE_MEMORY_LIMIT_MB:512}
+      run-memory-limit-mb: ${PISTON_RUN_MEMORY_LIMIT_MB:128}
+      max-output-characters: ${PISTON_MAX_OUTPUT_CHARACTERS:16384}

@@ -120,7 +120,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 })
 @TestPropertySource(properties = {
         "app.jwt.secret=a-test-signing-key-with-at-least-32-bytes",
-        "app.cors.allowed-origins=http://localhost:5173"
+        "app.cors.allowed-origins=http://localhost:5173,http://localhost:5174"
 })
 class SecurityConfigTest {
 
@@ -674,42 +674,48 @@ class SecurityConfigTest {
     }
 
     @Test
-    void corsAllowsOnlyConfiguredOriginAndHandlesJwtPreflight() throws Exception {
+    void corsAllowsConfiguredLocalOriginsAndHandlesJwtPreflight() throws Exception {
         MockHttpServletRequest preflight = new MockHttpServletRequest("OPTIONS", "/api/jobs");
         var cors = corsConfigurationSource.getCorsConfiguration(preflight);
         org.junit.jupiter.api.Assertions.assertNotNull(cors);
-        org.junit.jupiter.api.Assertions.assertEquals(
-                "http://localhost:5173",
-                cors.checkOrigin("http://localhost:5173")
-        );
+        List<String> allowedOrigins = List.of("http://localhost:5173", "http://localhost:5174");
+        for (String origin : allowedOrigins) {
+            org.junit.jupiter.api.Assertions.assertEquals(origin, cors.checkOrigin(origin));
+        }
+        org.junit.jupiter.api.Assertions.assertNull(cors.checkOrigin("http://evil.example"));
+        org.junit.jupiter.api.Assertions.assertFalse(cors.getAllowCredentials());
         org.junit.jupiter.api.Assertions.assertNotNull(cors.checkHttpMethod(HttpMethod.GET));
         org.junit.jupiter.api.Assertions.assertNotNull(
                 cors.checkHeaders(List.of("authorization", "content-type"))
         );
 
-        mockMvc.perform(get("/api/health").header("Origin", "http://localhost:5173"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+        for (String origin : allowedOrigins) {
+            mockMvc.perform(get("/api/health").header("Origin", origin))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origin));
+        }
 
-        mockMvc.perform(get("/api/health").header("Origin", "https://untrusted.example"))
+        mockMvc.perform(get("/api/health").header("Origin", "http://evil.example"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
 
-        mockMvc.perform(options("/api/jobs")
-                        .header("Origin", "http://localhost:5173")
-                        .header("Access-Control-Request-Method", "GET")
-                        .header("Access-Control-Request-Headers", "authorization,content-type"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
-                .andExpect(header().string(
-                        "Access-Control-Allow-Methods",
-                        org.hamcrest.Matchers.containsString("GET")))
-                .andExpect(header().string(
-                        "Access-Control-Allow-Headers",
-                        org.hamcrest.Matchers.containsString("authorization")));
+        for (String origin : allowedOrigins) {
+            mockMvc.perform(options("/api/jobs")
+                            .header("Origin", origin)
+                            .header("Access-Control-Request-Method", "GET")
+                            .header("Access-Control-Request-Headers", "authorization,content-type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                    .andExpect(header().string(
+                            "Access-Control-Allow-Methods",
+                            org.hamcrest.Matchers.containsString("GET")))
+                    .andExpect(header().string(
+                            "Access-Control-Allow-Headers",
+                            org.hamcrest.Matchers.containsString("authorization")));
+        }
 
         mockMvc.perform(options("/api/jobs")
-                        .header("Origin", "https://untrusted.example")
+                        .header("Origin", "http://evil.example")
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
