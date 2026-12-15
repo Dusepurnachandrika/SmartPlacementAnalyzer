@@ -79,4 +79,30 @@ class StudentControllerTest {
         assertFalse(json.contains("encoded-password-value"));
         assertFalse(json.contains("password_hash"));
     }
+
+    @Test
+    void ownProfileEndpointsUseStudentResponseWithoutExposingAccountDetails() {
+        Student student = new Student();
+        student.setId(3L);
+        student.setFullName("Profile Name");
+        student.setEmail("student@example.com");
+        student.setPhone("5551234567");
+        student.setBranch("Computer Science");
+        student.setGraduationYear(2028);
+        student.setCgpa(new BigDecimal("8.25"));
+        JwtPrincipal principal = new JwtPrincipal(8L, "account@example.com", UserRole.STUDENT);
+        StudentProfileUpdateRequest request =
+                new StudentProfileUpdateRequest("Profile Name", null, null, null, null);
+        when(studentService.getMyProfile(principal)).thenReturn(student);
+        when(studentService.updateMyProfile(principal, request)).thenReturn(student);
+
+        StudentResponse readResponse = studentController.getMyProfile(principal);
+        StudentResponse updateResponse = studentController.updateMyProfile(request, principal);
+
+        assertEquals("student@example.com", readResponse.email());
+        assertEquals("5551234567", readResponse.phone());
+        assertEquals("Computer Science", readResponse.branch());
+        assertEquals(2028, readResponse.graduationYear());
+        assertEquals(new BigDecimal("8.25"), updateResponse.cgpa());
+    }
 }

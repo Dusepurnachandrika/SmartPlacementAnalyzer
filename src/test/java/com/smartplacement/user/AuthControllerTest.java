@@ -13,6 +13,8 @@ import com.smartplacement.auth.AdminUserController;
 import com.smartplacement.security.JwtTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -69,6 +71,26 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Invalid email or password")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "COMPANY"})
+    void adminAndCompanyCanLoginThroughSharedEndpoint(UserRole role) throws Exception {
+        User user = createUser();
+        user.setRole(role);
+        when(userService.authenticate("student@example.com", "plain-secret")).thenReturn(user);
+        when(jwtTokenService.generateToken(user)).thenReturn("signed.jwt.token");
+        when(jwtTokenService.getExpirationSeconds()).thenReturn(3600L);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"student@example.com","password":"plain-secret"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value(role.name()));
+
+        verify(userService).authenticate("student@example.com", "plain-secret");
     }
 
     @Test

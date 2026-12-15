@@ -4,6 +4,7 @@ import com.smartplacement.auth.InvalidCredentialsException;
 import com.smartplacement.student.Student;
 import com.smartplacement.student.StudentRepository;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
+    private final String dummyPasswordHash;
 
     public UserService(
             UserRepository userRepository,
@@ -22,6 +24,7 @@ public class UserService {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -60,7 +63,9 @@ public class UserService {
     @Transactional(readOnly = true)
     public User authenticate(String email, String rawPassword) {
         Optional<User> user = userRepository.findByEmail(email);
-        if (user.isEmpty() || !passwordEncoder.matches(rawPassword, user.get().getPassword())) {
+        String passwordHash = user.map(User::getPassword).orElse(dummyPasswordHash);
+        boolean passwordMatches = passwordEncoder.matches(rawPassword, passwordHash);
+        if (user.isEmpty() || !passwordMatches) {
             throw new InvalidCredentialsException();
         }
         return user.get();

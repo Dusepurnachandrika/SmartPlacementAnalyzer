@@ -40,12 +40,15 @@ public class CodeExecutionService {
                 properties.getRunMemoryLimitMb() * 1024 * 1024
         );
         PistonExecutionResult result = pistonClient.execute(pistonRequest);
-        return toResponse(result);
+        return toResponse(result, language);
     }
 
-    private CodeExecutionResponse toResponse(PistonExecutionResult result) {
+    private CodeExecutionResponse toResponse(PistonExecutionResult result, Language language) {
         PistonExecutionResult.PistonStage compile = result.compile();
         PistonExecutionResult.PistonStage run = result.run();
+        if (isTimedOut(compile, properties.getCompileTimeoutMs())) {
+            throw new PistonExecutionTimeoutException();
+        }
         if (compile != null && isFailure(compile)) {
             return new CodeExecutionResponse(
                     CodeExecutionStatus.COMPILE_ERROR,
@@ -58,6 +61,20 @@ public class CodeExecutionService {
         }
         if (run == null) {
             throw new PistonUnavailableException();
+        }
+        if (isTimedOut(run, properties.getRunTimeoutMs())) {
+            throw new PistonExecutionTimeoutException();
+        }
+        // Piston reports Java source-mode compiler diagnostics in the run stage.
+        if (language == Language.JAVA && isJavaCompilationFailure(run)) {
+            return new CodeExecutionResponse(
+                    CodeExecutionStatus.COMPILE_ERROR,
+                    "",
+                    "",
+                    truncate(valueOrEmpty(run.stderr()), properties.getMaxOutputCharacters()),
+                    run.code(),
+                    executionTimeMs(run)
+            );
         }
         CodeExecutionStatus status = isFailure(run)
                 ? CodeExecutionStatus.RUNTIME_ERROR
@@ -72,6 +89,21 @@ public class CodeExecutionService {
                 run.code(),
                 executionTimeMs(run)
         );
+    }
+
+    private boolean isJavaCompilationFailure(PistonExecutionResult.PistonStage stage) {
+        return stage.code() != null
+                && stage.code() != 0
+                && stage.stderr() != null
+                && stage.stderr().lines()
+                        .anyMatch(line -> line.contains("Main.java") && line.contains("error:"));
+    }
+
+    private boolean isTimedOut(PistonExecutionResult.PistonStage stage, int timeoutMs) {
+        return stage != null
+                && "SIGKILL".equalsIgnoreCase(stage.signal())
+                && stage.wallTime() != null
+                && stage.wallTime() >= timeoutMs;
     }
 
     private boolean isFailure(PistonExecutionResult.PistonStage stage) {

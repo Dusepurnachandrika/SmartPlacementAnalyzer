@@ -66,6 +66,18 @@ public class StudentController {
         return studentDashboardService.getDashboard(principal);
     }
 
+    @GetMapping("/me/profile")
+    public StudentResponse getMyProfile(@AuthenticationPrincipal JwtPrincipal principal) {
+        return toResponse(studentService.getMyProfile(principal));
+    }
+
+    @PutMapping("/me/profile")
+    public StudentResponse updateMyProfile(
+            @Valid @RequestBody StudentProfileUpdateRequest request,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        return toResponse(studentService.updateMyProfile(principal, request));
+    }
+
     @GetMapping("/me/skill-recommendations")
     public SkillRecommendationResponse getMySkillRecommendations(
             @AuthenticationPrincipal JwtPrincipal principal) {

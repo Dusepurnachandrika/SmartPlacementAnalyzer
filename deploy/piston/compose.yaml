@@ -1,0 +1,52 @@
+name: smartplacement-piston
+
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+    restart: unless-stopped
+    privileged: true
+    read_only: true
+    mem_limit: ${PISTON_CONTAINER_MEMORY_LIMIT:-3g}
+    cpus: ${PISTON_CONTAINER_CPU_LIMIT:-2.0}
+    pids_limit: ${PISTON_CONTAINER_PIDS_LIMIT:-512}
+    stop_grace_period: 30s
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=128m
+      - /piston:rw,exec,nosuid,nodev,size=512m
+      - /run:rw,nosuid,nodev,size=64m
+      - /var/local:rw,nosuid,nodev,size=64m
+    volumes:
+      - piston-packages:/piston/packages
+    environment:
+      PISTON_DISABLE_NETWORKING: "true"
+      PISTON_MAX_CONCURRENT_JOBS: "2"
+      PISTON_MAX_PROCESS_COUNT: "64"
+      PISTON_MAX_OPEN_FILES: "1024"
+      PISTON_MAX_FILE_SIZE: "10000000"
+      PISTON_OUTPUT_MAX_SIZE: "16384"
+      PISTON_COMPILE_TIMEOUT: "10000"
+      PISTON_RUN_TIMEOUT: "3000"
+      PISTON_COMPILE_CPU_TIME: "10000"
+      PISTON_RUN_CPU_TIME: "3000"
+      PISTON_COMPILE_MEMORY_LIMIT: "536870912"
+      PISTON_RUN_MEMORY_LIMIT: "134217728"
+    expose:
+      - "2000"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    networks:
+      piston-private:
+        aliases:
+          - piston
+
+networks:
+  piston-private:
+    name: placement-piston-private
+    internal: true
+
+volumes:
+  piston-packages:
+    name: smartplacement-piston-packages

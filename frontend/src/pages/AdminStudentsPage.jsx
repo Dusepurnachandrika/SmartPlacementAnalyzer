@@ -200,7 +200,7 @@ export default function AdminStudentsPage() {
             </label>
             <label>
               Profile email
-              <input autoComplete="email" maxLength={150} name="email" onChange={updateField} required type="email" value={form.email} />
+              <input autoComplete="email" maxLength={254} name="email" onChange={updateField} required type="email" value={form.email} />
             </label>
             <label>
               Phone

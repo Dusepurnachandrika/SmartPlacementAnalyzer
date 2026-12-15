@@ -10,7 +10,9 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.times;
 
 import com.smartplacement.security.JwtPrincipal;
+import com.smartplacement.user.User;
 import com.smartplacement.user.UserRole;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -96,6 +98,16 @@ class StudentServiceTest {
     }
 
     @Test
+    void studentProfileReadUsesAuthenticatedAccountId() {
+        Student ownStudent = student(5L, "student@example.com");
+        when(studentRepository.findOneByUser_Id(42L)).thenReturn(Optional.of(ownStudent));
+
+        assertSame(ownStudent, studentService.getMyProfile(studentPrincipal(42L)));
+
+        verify(studentRepository).findOneByUser_Id(42L);
+    }
+
+    @Test
     void studentUpdateUsesBothProfileAndAuthenticatedUserIds() {
         Student ownStudent = student(5L, "student@example.com");
         when(studentRepository.findByIdAndUser_Id(5L, 42L)).thenReturn(Optional.of(ownStudent));
@@ -109,9 +121,109 @@ class StudentServiceTest {
 
         assertSame(ownStudent, updated);
         assertEquals("Updated Name", updated.getFullName());
-        assertEquals("updated@example.com", updated.getEmail());
+        assertEquals("student@example.com", updated.getEmail());
         verify(studentRepository).findByIdAndUser_Id(5L, 42L);
         verify(studentRepository, never()).findById(5L);
+        verify(studentRepository, never()).existsByEmailAndIdNot("updated@example.com", 5L);
+    }
+
+    @Test
+    void studentProfileUpdateMergesProvidedFieldsAndPreservesProtectedAndOmittedFields() {
+        Student ownStudent = student(5L, "student@example.com");
+        User account = org.mockito.Mockito.mock(User.class);
+        ownStudent.setUser(account);
+        ownStudent.setPhone("5551234567");
+        ownStudent.setBranch("Computer Science");
+        ownStudent.setGraduationYear(2027);
+        ownStudent.setCgpa(new BigDecimal("8.25"));
+        when(studentRepository.findOneByUser_Id(42L)).thenReturn(Optional.of(ownStudent));
+        when(studentRepository.saveAndFlush(ownStudent)).thenReturn(ownStudent);
+
+        Student updated = studentService.updateMyProfile(
+                studentPrincipal(42L),
+                new StudentProfileUpdateRequest("  Updated Name  ", null, null, null, null)
+        );
+
+        assertSame(ownStudent, updated);
+        assertEquals("Updated Name", updated.getFullName());
+        assertEquals("student@example.com", updated.getEmail());
+        assertEquals("5551234567", updated.getPhone());
+        assertEquals("Computer Science", updated.getBranch());
+        assertEquals(2027, updated.getGraduationYear());
+        assertEquals(new BigDecimal("8.25"), updated.getCgpa());
+        assertSame(account, updated.getUser());
+        verify(studentRepository).findOneByUser_Id(42L);
+    }
+
+    @Test
+    void studentProfileUpdateCanChangeOptionalFieldsWithoutChangingEmail() {
+        Student ownStudent = student(5L, "student@example.com");
+        when(studentRepository.findOneByUser_Id(42L)).thenReturn(Optional.of(ownStudent));
+        when(studentRepository.saveAndFlush(ownStudent)).thenReturn(ownStudent);
+
+        Student updated = studentService.updateMyProfile(
+                studentPrincipal(42L),
+                new StudentProfileUpdateRequest(
+                        null,
+                        " 5551234567 ",
+                        " Computer Engineering ",
+                        2028,
+                        new BigDecimal("9.25")
+                )
+        );
+
+        assertEquals("student@example.com", updated.getEmail());
+        assertEquals("5551234567", updated.getPhone());
+        assertEquals("Computer Engineering", updated.getBranch());
+        assertEquals(2028, updated.getGraduationYear());
+        assertEquals(new BigDecimal("9.25"), updated.getCgpa());
+    }
+
+    @Test
+    void onlyLinkedStudentCanReadOrUpdateOwnProfile() {
+        assertThrows(
+                AccessDeniedException.class,
+                () -> studentService.getMyProfile(adminPrincipal())
+        );
+        assertThrows(
+                AccessDeniedException.class,
+                () -> studentService.updateMyProfile(
+                        new JwtPrincipal(null, "student@example.com", UserRole.STUDENT),
+                        new StudentProfileUpdateRequest("Updated", null, null, null, null)
+                )
+        );
+        verify(studentRepository, never()).findOneByUser_Id(any());
+    }
+
+    @Test
+    void studentCannotUpdateAnotherProfilesOwnProfileEndpoint() {
+        when(studentRepository.findOneByUser_Id(42L)).thenReturn(Optional.empty());
+
+        assertThrows(
+                StudentNotFoundException.class,
+                () -> studentService.updateMyProfile(
+                        studentPrincipal(42L),
+                        new StudentProfileUpdateRequest("Updated", null, null, null, null)
+                )
+        );
+
+        verify(studentRepository, never()).save(any(Student.class));
+    }
+
+    @Test
+    void adminCanStillUpdateProfileEmailThroughExistingManagementEndpoint() {
+        Student ownStudent = student(5L, "student@example.com");
+        when(studentRepository.findById(5L)).thenReturn(Optional.of(ownStudent));
+        when(studentRepository.saveAndFlush(ownStudent)).thenReturn(ownStudent);
+
+        Student updated = studentService.updateStudent(
+                5L,
+                request("Updated Name", "updated@example.com"),
+                adminPrincipal()
+        );
+
+        assertEquals("updated@example.com", updated.getEmail());
+        verify(studentRepository).existsByEmailAndIdNot("updated@example.com", 5L);
     }
 
     @Test

@@ -3,6 +3,7 @@ target/
 *.class
 *.jar
 *.war
+coverage/
 
 # IDE settings
 .idea/
@@ -15,16 +16,43 @@ target/
 # Frontend dependencies and build output
 frontend/node_modules/
 frontend/dist/
+frontend/.tsupgrader/
+frontend/playwright-report/
+frontend/test-results/
+frontend/.vite/
+test-results/
 
 # Environment files and secrets
 .env
 .env.*
+*.env
+.envrc
 !.env.example
+!.env.production.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.truststore
+*.crt
+*.cer
 
-# Logs
+# Logs and JVM crash artifacts
 *.log
+hs_err_pid*
+replay_pid*
 
 # Local database backups
 /New folder/
+*backup*.sql
+*.sql.gz
+*.dump
+
+# Generated audit reports
+/runtime-validation-report.md
+
+# Python bytecode
+__pycache__/
+*.py[cod]

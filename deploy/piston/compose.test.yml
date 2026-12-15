@@ -1,0 +1,13 @@
+services:
+  piston:
+    container_name: spa-piston-hardening-test
+    environment:
+      PISTON_AUDIT_SENTINEL: "test-only-not-a-secret"
+
+networks:
+  piston-private:
+    name: spa-piston-hardening-test-network
+
+volumes:
+  piston-packages:
+    name: spa-piston-hardening-test-packages

@@ -18,7 +18,7 @@ public class Student {
     @Column(nullable = false, length = 100)
     private String fullName;
 
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(nullable = false, unique = true, length = 254)
     private String email;
 
     @Column(length = 15)

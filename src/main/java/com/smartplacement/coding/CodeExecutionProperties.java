@@ -13,6 +13,22 @@ public class CodeExecutionProperties {
     @NotBlank
     private String pistonBaseUrl = "http://localhost:2000";
 
+    private boolean pistonMtlsRequired;
+
+    private String pistonTrustStorePath = "";
+
+    private String pistonTrustStorePassword = "";
+
+    private String pistonTrustStoreType = "PKCS12";
+
+    private String pistonKeyStorePath = "";
+
+    private String pistonKeyStorePassword = "";
+
+    private String pistonKeyPassword = "";
+
+    private String pistonKeyStoreType = "PKCS12";
+
     @Min(100)
     @Max(10_000)
     private int connectTimeoutMs = 1_000;
@@ -47,6 +63,70 @@ public class CodeExecutionProperties {
 
     public void setPistonBaseUrl(String pistonBaseUrl) {
         this.pistonBaseUrl = pistonBaseUrl;
+    }
+
+    public boolean isPistonMtlsRequired() {
+        return pistonMtlsRequired;
+    }
+
+    public void setPistonMtlsRequired(boolean pistonMtlsRequired) {
+        this.pistonMtlsRequired = pistonMtlsRequired;
+    }
+
+    public String getPistonTrustStorePath() {
+        return pistonTrustStorePath;
+    }
+
+    public void setPistonTrustStorePath(String pistonTrustStorePath) {
+        this.pistonTrustStorePath = pistonTrustStorePath;
+    }
+
+    public String getPistonTrustStorePassword() {
+        return pistonTrustStorePassword;
+    }
+
+    public void setPistonTrustStorePassword(String pistonTrustStorePassword) {
+        this.pistonTrustStorePassword = pistonTrustStorePassword;
+    }
+
+    public String getPistonTrustStoreType() {
+        return pistonTrustStoreType;
+    }
+
+    public void setPistonTrustStoreType(String pistonTrustStoreType) {
+        this.pistonTrustStoreType = pistonTrustStoreType;
+    }
+
+    public String getPistonKeyStorePath() {
+        return pistonKeyStorePath;
+    }
+
+    public void setPistonKeyStorePath(String pistonKeyStorePath) {
+        this.pistonKeyStorePath = pistonKeyStorePath;
+    }
+
+    public String getPistonKeyStorePassword() {
+        return pistonKeyStorePassword;
+    }
+
+    public void setPistonKeyStorePassword(String pistonKeyStorePassword) {
+        this.pistonKeyStorePassword = pistonKeyStorePassword;
+    }
+
+    public String getPistonKeyPassword() {
+        return pistonKeyPassword;
+    }
+
+    public void setPistonKeyPassword(String pistonKeyPassword) {
+        this.pistonKeyPassword = pistonKeyPassword;
+    }
+
+    public String getPistonKeyStoreType() {
+        return pistonKeyStoreType;
+    }
+
+    public void setPistonKeyStoreType(String pistonKeyStoreType) {
+        this.pistonKeyStoreType = pistonKeyStoreType;
     }
 
     public int getConnectTimeoutMs() {

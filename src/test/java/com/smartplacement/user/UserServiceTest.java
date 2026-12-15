@@ -16,10 +16,13 @@ import com.smartplacement.student.StudentRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -129,6 +132,20 @@ class UserServiceTest {
         assertEquals(storedUser, service.authenticate("student@example.com", "plain-secret"));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"ADMIN", "COMPANY"})
+    void authenticateAcceptsAdminAndCompanyUsers(UserRole role) {
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+        User storedUser = new User();
+        storedUser.setEmail("account@example.com");
+        storedUser.setPassword(passwordEncoder.encode("plain-secret"));
+        storedUser.setRole(role);
+        when(userRepository.findByEmail("account@example.com")).thenReturn(Optional.of(storedUser));
+        UserService service = new UserService(userRepository, studentRepository, passwordEncoder);
+
+        assertEquals(role, service.authenticate("account@example.com", "plain-secret").getRole());
+    }
+
     @Test
     void authenticateRejectsWrongPassword() {
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
@@ -140,5 +157,28 @@ class UserServiceTest {
 
         assertThrows(InvalidCredentialsException.class,
                 () -> service.authenticate("student@example.com", "wrong-secret"));
+    }
+
+    @Test
+    void authenticateRejectsUnknownEmail() {
+        UserService service = new UserService(userRepository, studentRepository, new BCryptPasswordEncoder());
+        when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+
+        assertThrows(InvalidCredentialsException.class,
+                () -> service.authenticate("missing@example.com", "plain-secret"));
+    }
+
+    @Test
+    void authenticateChecksPasswordHashForUnknownEmail() {
+        PasswordEncoder passwordEncoder = org.mockito.Mockito.mock(PasswordEncoder.class);
+        when(passwordEncoder.encode(any(String.class))).thenReturn("dummy-hash");
+        when(passwordEncoder.matches("plain-secret", "dummy-hash")).thenReturn(false);
+        when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+        UserService service = new UserService(userRepository, studentRepository, passwordEncoder);
+
+        assertThrows(InvalidCredentialsException.class,
+                () -> service.authenticate("missing@example.com", "plain-secret"));
+
+        verify(passwordEncoder).matches("plain-secret", "dummy-hash");
     }
 }

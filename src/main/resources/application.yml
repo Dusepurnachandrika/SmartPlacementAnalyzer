@@ -6,6 +6,11 @@ spring:
   application:
     name: smart-placement-analyzer
 
+  profiles:
+    group:
+      production:
+        - prod
+
   datasource:
     url: jdbc:mysql://localhost:3306/smart_placement_db
     username: placement_app
@@ -25,10 +30,18 @@ app:
     allowed-origins: "http://localhost:5173,http://localhost:5174"
   jwt:
     secret: ${JWT_SECRET:}
-    expiration-seconds: 3600
+    expiration-seconds: ${APP_JWT_EXPIRATION_SECONDS:3600}
   coding:
     execution:
       piston-base-url: ${PISTON_BASE_URL:http://localhost:2000}
+      piston-mtls-required: ${PISTON_MTLS_REQUIRED:false}
+      piston-trust-store-path: ${PISTON_TLS_TRUSTSTORE_PATH:}
+      piston-trust-store-password: ${PISTON_TLS_TRUSTSTORE_PASSWORD:}
+      piston-trust-store-type: ${PISTON_TLS_TRUSTSTORE_TYPE:PKCS12}
+      piston-key-store-path: ${PISTON_TLS_KEYSTORE_PATH:}
+      piston-key-store-password: ${PISTON_TLS_KEYSTORE_PASSWORD:}
+      piston-key-password: ${PISTON_TLS_KEY_PASSWORD:}
+      piston-key-store-type: ${PISTON_TLS_KEYSTORE_TYPE:PKCS12}
       connect-timeout-ms: ${PISTON_CONNECT_TIMEOUT_MS:1000}
       response-timeout-ms: ${PISTON_RESPONSE_TIMEOUT_MS:15000}
       compile-timeout-ms: ${PISTON_COMPILE_TIMEOUT_MS:10000}

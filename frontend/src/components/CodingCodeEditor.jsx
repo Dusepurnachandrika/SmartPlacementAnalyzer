@@ -1,6 +1,10 @@
-import { Component, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
-import { executeCode } from "../api/apiClient.js";
+import {
+  executeCode,
+  getCodingSubmissionHistory,
+  submitCodingSolution,
+} from "../api/apiClient.js";
 import "./CodingCodeEditor.css";
 
 export const CODING_LANGUAGES = [
@@ -128,9 +132,32 @@ export default function CodingCodeEditor({ problemSlug }) {
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionResult, setExecutionResult] = useState(null);
   const [executionError, setExecutionError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionResult, setSubmissionResult] = useState(null);
+  const [submissionError, setSubmissionError] = useState("");
+  const [submissionHistory, setSubmissionHistory] = useState([]);
+  const [historyError, setHistoryError] = useState("");
   const { drafts, language } = draftState;
   const selectedLanguage = CODING_LANGUAGES.find((item) => item.id === language);
   const sourceCode = drafts[language] ?? CODING_STARTER_CODE[language];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setHistoryError("");
+    getCodingSubmissionHistory(problemSlug, { page: 0, size: 20, signal: controller.signal })
+      .then((response) => {
+        if (!controller.signal.aborted) {
+          setSubmissionHistory(Array.isArray(response?.content) ? response.content : []);
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setSubmissionHistory([]);
+          setHistoryError(error.message || "Submission history could not be loaded.");
+        }
+      });
+    return () => controller.abort();
+  }, [problemSlug]);
 
   function chooseLanguage(nextLanguage) {
     setDraftState((current) => ({ ...current, language: nextLanguage }));
@@ -169,6 +196,24 @@ export default function CodingCodeEditor({ problemSlug }) {
       setExecutionError(executionErrorMessage(error));
     } finally {
       setIsExecuting(false);
+    }
+  }
+
+  async function submitCode() {
+    setIsSubmitting(true);
+    setSubmissionResult(null);
+    setSubmissionError("");
+    try {
+      const result = await submitCodingSolution(problemSlug, {
+        language: selectedLanguage.apiId,
+        sourceCode,
+      });
+      setSubmissionResult(result);
+      setSubmissionHistory((current) => [result, ...current].slice(0, 20));
+    } catch (error) {
+      setSubmissionError(executionErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -239,14 +284,24 @@ export default function CodingCodeEditor({ problemSlug }) {
             placeholder="Enter input your program should read"
           />
         </label>
-        <button
-          className="button button-primary coding-run-button"
-          type="button"
-          onClick={runCode}
-          disabled={isExecuting}
-        >
-          {isExecuting ? "Running..." : "Run code"}
-        </button>
+        <div className="coding-action-buttons">
+          <button
+            className="button button-primary coding-run-button"
+            type="button"
+            onClick={runCode}
+            disabled={isExecuting || isSubmitting}
+          >
+            {isExecuting ? "Running..." : "Run code"}
+          </button>
+          <button
+            className="button button-quiet coding-submit-button"
+            type="button"
+            onClick={submitCode}
+            disabled={isExecuting || isSubmitting}
+          >
+            {isSubmitting ? "Submitting..." : "Submit code"}
+          </button>
+        </div>
       </div>
       <section
         className="coding-execution-panel"
@@ -289,6 +344,48 @@ export default function CodingCodeEditor({ problemSlug }) {
           </>
         ) : (
           <p className="coding-execution-empty">Run your code to see its output here.</p>
+        )}
+      </section>
+      <section className="coding-submission-panel" aria-label="Submission result">
+        <h3>Submission</h3>
+        {isSubmitting ? (
+          <p className="coding-execution-loading" role="status">Running test cases...</p>
+        ) : submissionError ? (
+          <p className="coding-execution-error" role="alert">{submissionError}</p>
+        ) : submissionResult ? (
+          <div className="coding-submission-result">
+            <strong className={`coding-verdict coding-verdict-${submissionResult.verdict?.toLowerCase()}`}>
+              {submissionResult.verdict?.replaceAll("_", " ") ?? "UNKNOWN"}
+            </strong>
+            <span>{submissionResult.passedTestCases}/{submissionResult.totalTestCases} test cases passed</span>
+          </div>
+        ) : (
+          <p className="coding-execution-empty">Submit code to validate all test cases.</p>
+        )}
+      </section>
+      <section className="coding-history-panel" aria-label="Submission history">
+        <h3>Submission history</h3>
+        {historyError ? (
+          <p className="coding-execution-error" role="alert">{historyError}</p>
+        ) : submissionHistory.length === 0 ? (
+          <p className="coding-execution-empty">No submissions for this problem yet.</p>
+        ) : (
+          <ul className="coding-history-list">
+            {submissionHistory.map((submission) => (
+              <li key={submission.id}>
+                <strong className={`coding-verdict coding-verdict-${submission.verdict?.toLowerCase()}`}>
+                  {submission.verdict?.replaceAll("_", " ")}
+                </strong>
+                <span>{submission.language}</span>
+                <span>{submission.passedTestCases}/{submission.totalTestCases}</span>
+                {submission.submittedAt && (
+                  <time dateTime={submission.submittedAt}>
+                    {new Date(submission.submittedAt).toLocaleString()}
+                  </time>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
       <p className="coding-editor-note">

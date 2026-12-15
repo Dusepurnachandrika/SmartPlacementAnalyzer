@@ -57,6 +57,7 @@ public class JwtTokenService {
                 || email == null
                 || email.isBlank()
                 || !email.equals(subject)
+                || claims.getExpiration() == null
                 || roleName == null) {
             throw new JwtException("JWT is missing required claims");
         }

@@ -83,6 +83,23 @@ class CodeExecutionServiceTest {
     }
 
     @Test
+    void identifiesJavaCompilerDiagnosticsReturnedInTheRunStage() {
+        when(pistonClient.execute(any()))
+                .thenReturn(result(
+                        null,
+                        stage("", "Main.java:1: error: not a statement", 1, 0.2)
+                ));
+
+        CodeExecutionResponse response = service.execute(
+                new CodeExecutionRequest("JAVA", "public class Main {}", "")
+        );
+
+        assertEquals(CodeExecutionStatus.COMPILE_ERROR, response.status());
+        assertEquals("Main.java:1: error: not a statement", response.compileOutput());
+        assertEquals("", response.stderr());
+    }
+
+    @Test
     void reportsRuntimeFailureAndLimitsReturnedStreams() {
         properties.setMaxOutputCharacters(4);
         service = new CodeExecutionService(pistonClient, properties);
@@ -141,6 +158,35 @@ class CodeExecutionServiceTest {
         );
     }
 
+    @Test
+    void mapsPistonCompileAndRunTimeoutSignalsToGatewayTimeout() {
+        when(pistonClient.execute(any()))
+                .thenReturn(
+                        result(timedOutStage(10_600), null),
+                        result(null, timedOutStage(3_200))
+                );
+
+        assertThrows(
+                PistonExecutionTimeoutException.class,
+                () -> service.execute(new CodeExecutionRequest("JAVA", "class Main {}", ""))
+        );
+        assertThrows(
+                PistonExecutionTimeoutException.class,
+                () -> service.execute(new CodeExecutionRequest("PYTHON", "while True: pass", ""))
+        );
+    }
+
+    @Test
+    void doesNotClassifyAnEarlyKilledProcessAsATimeout() {
+        when(pistonClient.execute(any()))
+                .thenReturn(result(null, timedOutStage(100)));
+
+        CodeExecutionResponse response =
+                service.execute(new CodeExecutionRequest("PYTHON", "print('done')", ""));
+
+        assertEquals(CodeExecutionStatus.RUNTIME_ERROR, response.status());
+    }
+
     private PistonExecutionResult result(
             PistonExecutionResult.PistonStage compile,
             PistonExecutionResult.PistonStage run) {
@@ -160,5 +206,10 @@ class CodeExecutionServiceTest {
             double wallTime) {
         return new PistonExecutionResult.PistonStage(
                 stdout, stderr, stdout + stderr, null, cpuTime, wallTime, 1024L, code, null);
+    }
+
+    private PistonExecutionResult.PistonStage timedOutStage(double wallTime) {
+        return new PistonExecutionResult.PistonStage(
+                "", "", "", null, null, wallTime, 3_604_000L, null, "SIGKILL");
     }
 }

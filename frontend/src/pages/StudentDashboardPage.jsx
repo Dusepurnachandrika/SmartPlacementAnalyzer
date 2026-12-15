@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardMetricCard from "../components/DashboardMetricCard.jsx";
-import { getStudentDashboard } from "../api/apiClient.js";
+import {
+  getMyStudentProfile,
+  getStudentDashboard,
+  updateMyStudentProfile,
+} from "../api/apiClient.js";
 
 function formatCount(value) {
   const count = Number(value);
@@ -120,22 +124,37 @@ function DashboardError({ message, onRetry }) {
 
 export default function StudentDashboardPage() {
   const [dashboard, setDashboard] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [requestNumber, setRequestNumber] = useState(0);
+  const [isProfileFormOpen, setIsProfileFormOpen] = useState(false);
+  const [profileForm, setProfileForm] = useState(null);
+  const [profileFormError, setProfileFormError] = useState("");
+  const [profileNotice, setProfileNotice] = useState("");
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     setIsLoading(true);
     setErrorMessage("");
 
-    getStudentDashboard({ signal: controller.signal })
-      .then((response) => {
-        if (!response || typeof response !== "object") {
+    Promise.all([
+      getStudentDashboard({ signal: controller.signal }),
+      getMyStudentProfile({ signal: controller.signal }),
+    ])
+      .then(([dashboardResponse, profileResponse]) => {
+        if (
+          !dashboardResponse ||
+          typeof dashboardResponse !== "object" ||
+          !profileResponse ||
+          typeof profileResponse !== "object"
+        ) {
           throw new Error("The server returned an empty dashboard response.");
         }
         if (!controller.signal.aborted) {
-          setDashboard(response);
+          setDashboard(dashboardResponse);
+          setProfile(profileResponse);
         }
       })
       .catch((error) => {
@@ -152,6 +171,85 @@ export default function StudentDashboardPage() {
 
     return () => controller.abort();
   }, [requestNumber]);
+
+  function openProfileForm() {
+    setProfileForm({
+      fullName: profile.fullName ?? "",
+      phone: profile.phone ?? "",
+      branch: profile.branch ?? "",
+      graduationYear: profile.graduationYear ?? "",
+      cgpa: profile.cgpa ?? "",
+    });
+    setProfileFormError("");
+    setProfileNotice("");
+    setIsProfileFormOpen(true);
+  }
+
+  function updateProfileField(event) {
+    const { name, value } = event.target;
+    setProfileForm((current) => ({ ...current, [name]: value }));
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    setProfileFormError("");
+    setProfileNotice("");
+
+    const fullName = profileForm.fullName.trim();
+    const cgpaInput = profileForm.cgpa.trim();
+    const graduationYear = profileForm.graduationYear === ""
+      ? null
+      : Number(profileForm.graduationYear);
+    const cgpa = cgpaInput === "" ? null : Number(cgpaInput);
+    if (!fullName) {
+      setProfileFormError("Full name is required.");
+      return;
+    }
+    if (
+      graduationYear != null &&
+      (!Number.isInteger(graduationYear) || graduationYear < 2020 || graduationYear > 2040)
+    ) {
+      setProfileFormError("Graduation year must be between 2020 and 2040.");
+      return;
+    }
+    if (
+      cgpa != null &&
+      (
+        !Number.isFinite(cgpa) ||
+        cgpa < 0 ||
+        cgpa > 10 ||
+        !/^\d{1,2}(?:\.\d{1,2})?$/.test(cgpaInput)
+      )
+    ) {
+      setProfileFormError("CGPA must be between 0 and 10 with up to two decimal places.");
+      return;
+    }
+
+    setIsSavingProfile(true);
+    try {
+      const updatedProfile = await updateMyStudentProfile({
+        fullName,
+        phone: profileForm.phone.trim(),
+        branch: profileForm.branch.trim(),
+        graduationYear,
+        cgpa,
+      });
+      setProfile(updatedProfile);
+      setDashboard((current) => ({
+        ...current,
+        studentName: updatedProfile.fullName,
+        branch: updatedProfile.branch,
+        graduationYear: updatedProfile.graduationYear,
+        cgpa: updatedProfile.cgpa,
+      }));
+      setIsProfileFormOpen(false);
+      setProfileNotice("Your profile has been updated.");
+    } catch (error) {
+      setProfileFormError(error.message || "Unable to update your profile.");
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }
 
   if (isLoading) {
     return <DashboardLoading />;
@@ -261,14 +359,119 @@ export default function StudentDashboardPage() {
       <section className="student-profile-summary" aria-labelledby="student-profile-title">
         <div className="student-profile-summary-heading">
           <p className="eyebrow">Your profile</p>
-          <h2 id="student-profile-title">{dashboard.studentName}</h2>
+          <h2 id="student-profile-title">{profile.fullName}</h2>
+          <button
+            className="button button-quiet"
+            onClick={openProfileForm}
+            type="button"
+          >
+            Edit profile
+          </button>
         </div>
         <div className="student-profile-details">
-          <ProfileDetail label="Branch" value={dashboard.branch} />
-          <ProfileDetail label="Graduation year" value={dashboard.graduationYear} />
-          <ProfileDetail label="CGPA" value={formatCgpa(dashboard.cgpa)} />
+          <ProfileDetail label="Email" value={profile.email} />
+          <ProfileDetail label="Phone" value={profile.phone} />
+          <ProfileDetail label="Department" value={profile.branch} />
+          <ProfileDetail label="Graduation year" value={profile.graduationYear} />
+          <ProfileDetail label="CGPA" value={formatCgpa(profile.cgpa)} />
         </div>
       </section>
+
+      {profileNotice && (
+        <p className="student-inline-message student-inline-success" role="status">
+          {profileNotice}
+        </p>
+      )}
+      {isProfileFormOpen && (
+        <section
+          className="student-feature-panel company-job-form-panel"
+          aria-labelledby="student-profile-form-title"
+        >
+          <div className="student-feature-panel-heading">
+            <div>
+              <p className="eyebrow">Your account</p>
+              <h2 id="student-profile-form-title">Edit your profile</h2>
+            </div>
+          </div>
+          {profileFormError && (
+            <p className="student-inline-message student-inline-error" role="alert">
+              {profileFormError}
+            </p>
+          )}
+          <form className="company-job-form" onSubmit={saveProfile}>
+            <label>
+              Full name
+              <input
+                autoComplete="name"
+                maxLength={100}
+                name="fullName"
+                onChange={updateProfileField}
+                required
+                value={profileForm.fullName}
+              />
+            </label>
+            <label>
+              Account email (read only)
+              <input autoComplete="email" disabled value={profile.email ?? ""} />
+            </label>
+            <label>
+              Phone
+              <input
+                autoComplete="tel"
+                maxLength={15}
+                name="phone"
+                onChange={updateProfileField}
+                value={profileForm.phone}
+              />
+            </label>
+            <label>
+              Department
+              <input
+                maxLength={50}
+                name="branch"
+                onChange={updateProfileField}
+                value={profileForm.branch}
+              />
+            </label>
+            <label>
+              Graduation year
+              <input
+                max={2040}
+                min={2020}
+                name="graduationYear"
+                onChange={updateProfileField}
+                type="number"
+                value={profileForm.graduationYear}
+              />
+            </label>
+            <label>
+              CGPA (0–10)
+              <input
+                max="10"
+                min="0"
+                name="cgpa"
+                onChange={updateProfileField}
+                step="0.01"
+                type="number"
+                value={profileForm.cgpa}
+              />
+            </label>
+            <div className="company-job-form-actions company-job-form-wide">
+              <button className="button button-primary" disabled={isSavingProfile} type="submit">
+                {isSavingProfile ? "Saving..." : "Save profile"}
+              </button>
+              <button
+                className="button button-quiet"
+                disabled={isSavingProfile}
+                onClick={() => setIsProfileFormOpen(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       <section className="student-dashboard-section" aria-labelledby="opportunity-overview-title">
         <div className="student-section-heading">

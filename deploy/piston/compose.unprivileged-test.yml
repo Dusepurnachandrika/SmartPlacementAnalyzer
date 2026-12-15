@@ -1,0 +1,52 @@
+name: spa-piston-unprivileged-test
+
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+    container_name: spa-piston-unprivileged-test
+    restart: "no"
+    privileged: false
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+      - SYS_ADMIN
+      - SYS_CHROOT
+      - SYS_RESOURCE
+    read_only: true
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=64m
+      - /piston/jobs:rw,exec,nosuid,nodev,size=512m
+    volumes:
+      - piston-test-packages:/piston/packages
+    environment:
+      PISTON_DISABLE_NETWORKING: "true"
+      PISTON_MAX_CONCURRENT_JOBS: "2"
+      PISTON_MAX_PROCESS_COUNT: "64"
+      PISTON_MAX_OPEN_FILES: "128"
+      PISTON_MAX_FILE_SIZE: "10000000"
+      PISTON_OUTPUT_MAX_SIZE: "16384"
+      PISTON_COMPILE_TIMEOUT: "10000"
+      PISTON_RUN_TIMEOUT: "3000"
+      PISTON_COMPILE_CPU_TIME: "10000"
+      PISTON_RUN_CPU_TIME: "3000"
+      PISTON_COMPILE_MEMORY_LIMIT: "536870912"
+      PISTON_RUN_MEMORY_LIMIT: "134217728"
+    ports:
+      - "127.0.0.1:22001:2000"
+    networks:
+      - piston-test
+
+networks:
+  piston-test:
+    internal: true
+
+volumes:
+  piston-test-packages:

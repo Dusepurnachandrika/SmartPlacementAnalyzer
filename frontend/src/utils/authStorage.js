@@ -15,7 +15,14 @@ export function readAuthSession() {
       return null;
     }
 
-    const user = JSON.parse(userJson);
+    let user;
+    try {
+      user = JSON.parse(userJson);
+    } catch {
+      clearAuthSession();
+      return null;
+    }
+
     if (!user || !SUPPORTED_ROLES.has(user.role)) {
       clearAuthSession();
       return null;

@@ -58,6 +58,16 @@ export async function getStudentDashboard({ signal } = {}) {
   return response.data;
 }
 
+export async function getMyStudentProfile({ signal } = {}) {
+  const response = await apiClient.get("/api/students/me/profile", { signal });
+  return response.data;
+}
+
+export async function updateMyStudentProfile(profile) {
+  const response = await apiClient.put("/api/students/me/profile", profile);
+  return response.data;
+}
+
 export async function getStudents({ signal } = {}) {
   const response = await apiClient.get("/api/students", { signal });
   return response.data;
@@ -263,6 +273,28 @@ export async function executeCode({ language, sourceCode, stdin }) {
     request.stdin = stdin;
   }
   const response = await apiClient.post("/api/coding/execute", request);
+  return response.data;
+}
+
+export async function submitCodingSolution(problemSlug, { language, sourceCode }) {
+  const response = await apiClient.post(
+    `/api/coding/problems/${encodeURIComponent(problemSlug)}/submit`,
+    { language, sourceCode },
+  );
+  return response.data;
+}
+
+export async function getCodingSubmissionHistory(
+  problemSlug,
+  { page = 0, size = 20, signal } = {},
+) {
+  const url = problemSlug
+    ? `/api/coding/problems/${encodeURIComponent(problemSlug)}/submissions`
+    : "/api/coding/submissions";
+  const response = await apiClient.get(url, {
+    params: { page, size },
+    signal,
+  });
   return response.data;
 }
 

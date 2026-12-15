@@ -37,6 +37,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/api/health/**").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/api/admin/company-users").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/companies/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/companies/**").hasRole("ADMIN")
@@ -68,6 +70,8 @@ public class SecurityConfig {
                                 "/api/students/me/learning-progress-history"
                         ).hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/students/me/dashboard").hasRole("STUDENT")
+                        .requestMatchers(HttpMethod.GET, "/api/students/me/profile").hasRole("STUDENT")
+                        .requestMatchers(HttpMethod.PUT, "/api/students/me/profile").hasRole("STUDENT")
                         .requestMatchers("/api/students/me/skills").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.POST, "/api/students/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/students/**").hasRole("ADMIN")

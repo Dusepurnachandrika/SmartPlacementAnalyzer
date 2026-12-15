@@ -68,6 +68,17 @@ class UserRegistrationIntegrationTest {
     }
 
     @Test
+    void registrationPersistsEmailLongerThanThePreviousStudentColumnLimit() {
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(25) + ".com";
+        assertTrue(email.length() > 150);
+
+        User user = userService.registerStudent("Test Student", email, "plain-secret");
+
+        assertEquals(email, userRepository.findByEmail(email).orElseThrow().getEmail());
+        assertEquals(email, studentRepository.findAll().getFirst().getEmail());
+    }
+
+    @Test
     void duplicateEmailDoesNotCreateAnotherStudent() {
         userService.registerStudent("Test Student", "student@example.com", "plain-secret");
 

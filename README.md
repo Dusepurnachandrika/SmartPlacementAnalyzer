@@ -161,6 +161,11 @@ The V6 history-table foreign keys do not specify `ON DELETE CASCADE`, so parent-
 | V4 | `V4__student_skills.sql` | Adds the skills catalog and student-skill join table. |
 | V5 | `V5__student_learning_progress.sql` | Adds the latest learning-progress table. |
 | V6 | `V6__student_performance_history.sql` | Adds application status history and student learning-progress history with timeline indexes and status constraints. |
+| V7 | `V7__coding_problem_catalog.sql` | Adds the published coding problem catalog. |
+| V8 | `V8__align_student_email_length.sql` | Aligns student email storage with registration validation. |
+| V9 | `V9__coding_test_cases_and_submissions.sql` | Adds hidden coding test cases and submission history. |
+| V10 | `V10__clear_coding_submission_execution_output.sql` | Clears legacy execution output from coding submissions. |
+| V11 | `V11__fix_pair_sum_test_case_input.sql` | Corrects the malformed input for the seeded pair-sum test case. |
 
 When the application starts against a configured database, Flyway applies pending migrations in version order. Do not manually create the application tables.
 
@@ -212,11 +217,83 @@ mvn spring-boot:run
 
 The API listens on port `8080` by default. Spring Boot configuration can be overridden with environment variables, for example `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `APP_CORS_ALLOWED_ORIGINS`, and `APP_JWT_EXPIRATION_SECONDS`. The default JWT expiration is 3600 seconds.
 
-The default allowed CORS origin is `http://localhost:5173`. Configure `APP_CORS_ALLOWED_ORIGINS` to the explicit frontend origin used by your deployment; wildcard origins are not accepted.
+The development CORS origins are `http://localhost:5173` and `http://localhost:5174`. Configure `APP_CORS_ALLOWED_ORIGINS` to explicit frontend origins; wildcard origins are not accepted.
 
 ### Optional development administrator bootstrap
 
 `DevelopmentAdminBootstrap` is disabled unless `app.bootstrap.admin.enabled=true` is set and the `dev` profile is active (it is excluded from `prod` and `production`). If enabled, provide `BOOTSTRAP_ADMIN_FULL_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` through environment variables. The password must be 8–72 characters. The bootstrap creates an administrator only when one does not already exist and never logs credentials. Do not enable this development mechanism in production.
+
+## Production deployment preparation
+
+This project does not deploy infrastructure automatically. Configure and verify the backend and frontend before deploying them. Activate the `prod` Spring profile; `production` is an alias for `prod`. Production startup fails when required settings are missing or invalid, and also fails if development administrator bootstrap is enabled.
+
+### Backend environment
+
+Supply these values through the hosting platform's secret/environment manager. Do not commit credentials or put secrets in container images:
+
+| Variable | Requirement |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | Set to `prod` (or `production`). |
+| `DB_URL` | Required MySQL JDBC URL, for example `jdbc:mysql://db-host:3306/smart_placement_db`. |
+| `DB_USERNAME` / `DB_PASSWORD` | Required application database credentials. Grant the account only the permissions needed to run migrations and the application. |
+| `JWT_SECRET` | Required private, randomly generated secret of at least 32 UTF-8 bytes. |
+| `APP_CORS_ALLOWED_ORIGINS` | Required comma-separated HTTPS origins, with no wildcard, path, query, or fragment. |
+| `PISTON_BASE_URL` | Required HTTPS URL for the private Piston mTLS gateway on the dedicated worker. Production startup rejects HTTP. |
+| `PORT` | Optional server port; defaults to `8080`. |
+
+`DB_POOL_SIZE` defaults to 10 and `APP_JWT_EXPIRATION_SECONDS` defaults to 3600; both may be overridden, but neither currently has an explicit upper bound. The production guard requires a positive JWT expiration. The numeric `PISTON_*` timeout, memory, and output settings have defaults and are validated against the ranges in `CodeExecutionProperties`. `app.bootstrap.admin.enabled` is forced off by the production profile; setting it to `true` prevents startup. There is no password-reset endpoint or password-reset implementation in this application.
+
+The development profile keeps `http://localhost:2000` with mTLS disabled. The `prod` profile always requires HTTPS plus `PISTON_TLS_TRUSTSTORE_PATH`, `PISTON_TLS_TRUSTSTORE_PASSWORD`, `PISTON_TLS_KEYSTORE_PATH`, and `PISTON_TLS_KEYSTORE_PASSWORD`; missing or invalid stores fail startup. Truststore and keystore types default to `PKCS12`. `PISTON_TLS_KEY_PASSWORD` is optional and defaults to the keystore password. Supply store files via read-only secret mounts and passwords from the deployment secret manager; never commit populated values. Production does not fall back to HTTP after TLS or certificate verification errors.
+
+### Piston execution worker
+
+The Piston worker configuration in [`deploy/piston/compose.yaml`](./deploy/piston/compose.yaml) is a pinned, resource-bounded candidate with an internal Docker network, read-only container root, package-only named volume, and bounded Isolate tmpfs mounts. It is not a complete remote-worker deployment: it has no VM firewall or TLS gateway. The backend now supports mTLS when configured, but a dedicated VM/gateway connection has not been deployed or verified. Follow [`deploy/piston/dedicated-vm-deployment.md`](./deploy/piston/dedicated-vm-deployment.md); reference templates are [`deploy/piston/gateway.nginx.conf.example`](./deploy/piston/gateway.nginx.conf.example) and [`deploy/piston/worker.env.example`](./deploy/piston/worker.env.example).
+
+Piston's upstream entrypoint writes the Isolate cgroup hierarchy and changes ownership under `/piston`; upstream's deployment also runs privileged. A separate unprivileged/read-only probe in this environment failed at cgroup initialization before running code. Therefore this configuration retains `privileged: true`: removing it is **not verified compatible**. **Production deployment is blocked until an unprivileged Isolate configuration passes startup and the complete safe acceptance suite on a disposable Linux VM.** Do not mount host cgroups writable to work around the failed probe, and do not co-locate gateway private keys or other sensitive services with a privileged worker. Even after the gate passes, use a dedicated Linux execution VM with cgroup v2, no application/database workloads, no host credentials or sensitive mounts, and host-level ingress/egress controls. Piston has no API authentication in this setup; keep its API private and permit access only from the gateway. The internal Docker network blocks ordinary external access, but is not a per-peer firewall. Do not treat privileged mode, a private network, or Isolate alone as proof of production-grade sandboxing or resistance to kernel/container escapes.
+
+The image digest is immutable, but was resolved from the upstream mutable `latest` tag because no semver release tag was verified. Re-check upstream provenance, platform, digest, and vulnerabilities before each deployment. The package volume must be provisioned with the exact runtime versions used by the application; do package installation in a controlled maintenance process, not through an internet-exposed Piston API. The execution worker does not provide API authentication, production host firewall rules, a VM image, or automated package provisioning.
+
+The local override [`deploy/piston/compose.test.yml`](./deploy/piston/compose.test.yml) is for a disposable test instance only and adds a dummy environment marker; it publishes no host port and must not be used in production. Compose policy tests and safe runtime isolation checks can be run with:
+
+```powershell
+python -m unittest deploy.piston.test_compose_security
+docker compose -p spa-piston-hardening-test -f deploy/piston/compose.yaml -f deploy/piston/compose.test.yml up -d
+python deploy/piston/run_isolation_tests.py
+docker compose -p spa-piston-hardening-test -f deploy/piston/compose.yaml -f deploy/piston/compose.test.yml down
+```
+
+The runtime checks require JavaScript 20.11.1 to be installed in the disposable worker and intentionally exercise only environment filtering, per-job file isolation, loopback network denial, and a 1.5-second CPU loop timeout. They do not attempt container escapes or destructive payloads. The test source is passed to the container's Node process through `docker exec`; nothing is written to its read-only root. User jobs run in separate Isolate boxes. Stop only the named disposable test project after testing; never point these tests at the existing development Piston service.
+
+The production profile enables Flyway validation and migrations, disables Flyway clean, and sets Hibernate schema handling to `validate` (not `update` or `create`). Apply and verify migrations against a staging MySQL database first. Startup must fail on an incompatible schema rather than silently changing it.
+
+Only the Actuator health endpoint is exposed. Use `/actuator/health/readiness` for readiness and `/actuator/health/liveness` for liveness; detail output is disabled. `/api/health` remains a lightweight application endpoint and is not a substitute for dependency-aware readiness. Production error responses omit exception, stack trace, message, and binding details. Logs default to INFO and SQL/bind logging is disabled. Terminate public TLS at a trusted load balancer or reverse proxy.
+
+### Frontend production build
+
+Vite embeds the API base URL at build time. Set `VITE_API_BASE_URL` to the HTTPS API origin (do not include `/api`) when building. Production builds fail if it is missing, non-HTTPS, or contains credentials/query/fragment. The local `.env.example` remains for development; `.env.production.example` is a blank template and must be populated as `.env.production` or through the build environment.
+
+PowerShell:
+
+```powershell
+$env:VITE_API_BASE_URL = "https://api.your-domain.example"
+npm run build --prefix frontend
+```
+
+Bash:
+
+```bash
+VITE_API_BASE_URL="https://api.your-domain.example" npm --prefix frontend run build
+```
+
+### Pre-deployment verification
+
+1. Provide production environment values through the deployment secret manager; never use sample values.
+2. Verify startup, Flyway validation/migration, Hibernate schema validation, and `/actuator/health/readiness` against a staging MySQL database.
+3. Verify browser requests use the production HTTPS API URL and the API accepts only the configured frontend origins.
+4. Confirm the application starts with administrator bootstrap disabled and no password-reset route exists.
+5. Run `mvn test` and the frontend unit tests/build with the production API URL configured.
+
+No production deployment or live-database migration has been performed as part of this preparation.
 
 ## API reference
 
@@ -292,8 +369,10 @@ Authorization: Bearer <jwt-access-token>
 | GET | `/api/students` | Yes | STUDENT (own profile), ADMIN (all profiles) | None | Returns a list of StudentResponse objects. STUDENT receives a list containing only their own profile; ADMIN receives all student profiles. |
 | GET | `/api/students/{id}` | Yes | STUDENT (own profile), ADMIN | Path: `id` | Reads the caller's own profile or an ADMIN-selected profile. |
 | POST | `/api/students` | Yes | ADMIN | `StudentRequest`: `fullName`, `email`, optional `phone`, `branch`, `graduationYear`, `cgpa` | Creates a student profile. |
-| PUT | `/api/students/{id}` | Yes | STUDENT (own profile), ADMIN | Path: `id`; `StudentRequest` body | Updates the caller's own profile or an ADMIN-selected profile. |
+| PUT | `/api/students/{id}` | Yes | STUDENT (own profile), ADMIN | Path: `id`; `StudentRequest` body | Updates the caller's own profile or an ADMIN-selected profile. STUDENT cannot change the profile email; ADMIN retains that capability. |
 | DELETE | `/api/students/{id}` | Yes | ADMIN | Path: `id` | Deletes a student profile when database constraints permit. |
+| GET | `/api/students/me/profile` | Yes | STUDENT | None | Reads the authenticated student's profile, including read-only email. |
+| PUT | `/api/students/me/profile` | Yes | STUDENT | Optional JSON fields: `fullName`, `phone`, `branch`, `graduationYear`, `cgpa` | Updates the authenticated student's editable profile fields. Omitted values are preserved; email, role, account ID, and account link are not writable. |
 | GET | `/api/students/me/skills` | Yes | STUDENT | None | Gets the authenticated student's saved skills. |
 | PUT | `/api/students/me/skills` | Yes | STUDENT | JSON: `skills` (maximum 50 names) | Replaces the authenticated student's skill list; `[]` clears it. |
 | GET | `/api/students/me/dashboard` | Yes | STUDENT | None | Gets readiness, job-match, application, and missing-skill summaries. |
@@ -305,6 +384,8 @@ Authorization: Bearer <jwt-access-token>
 | GET | `/api/students/me/learning-progress-history` | Yes | STUDENT | Optional: `page`, `size` | Gets a page of the caller's learning-progress transitions. |
 
 Self-service routes resolve the student profile from the authenticated JWT principal; request bodies do not select a student or actor. Skill names are trimmed, limited to 80 characters, and normalized case-insensitively; duplicate names are coalesced.
+
+Profile updates validate names (maximum 100 characters), phone numbers (maximum 15 characters), departments (maximum 50 characters), graduation years (2020–2040), and CGPA (0–10, up to two decimal places). The email displayed on the dashboard is read-only.
 
 Manage skills:
 
@@ -695,7 +776,7 @@ Successful operations commonly return `200 OK` for reads and updates, `201 Creat
 | `401 Unauthorized` | A protected request lacks authentication, the JWT is invalid or expired, or login credentials are incorrect. |
 | `403 Forbidden` | The authenticated role is not permitted to perform the operation or an access check denies it. |
 | `404 Not Found` | A requested student, company, job, application, or required profile does not exist. Ownership-scoped lookups may return 404 rather than disclose another user's resource. |
-| `409 Conflict` | A duplicate student-profile email, duplicate application, incompatible application transition, or company-owner conflict prevents the change. Public duplicate student registration is the exception: it returns the same generic `202` response. |
+| `409 Conflict` | A duplicate student-profile email, duplicate application, incompatible application transition, company-owner conflict, or database integrity constraint prevents the change. Public duplicate student registration is the exception: it returns the same generic `202` response. |
 | `503 Service Unavailable` | JWT signing/authentication is not configured correctly, such as a missing or too-short signing secret. |
 
 Authentication/security handlers return a JSON `message`. Domain validation and resource handlers generally return Spring `ProblemDetail` responses with a status and detail. Error details are not uniform across all modules.
@@ -714,7 +795,7 @@ Run a clean production-source compile:
 mvn clean compile
 ```
 
-**Verified test result:** 211 tests passed, with 0 failures, 0 errors, and 0 skipped.
+**Latest isolated verification (2026-12-14):** `mvn package` passed 280 tests (277 passed, 0 failed/errors, 3 skipped) and produced the backend JAR. Frontend `npm test` passed 9 tests and `npm run build` succeeded. Playwright passed all 3 student, company, and admin workflows against a disposable MySQL database, including profile editing and a safe code-execution submission. A production-profile startup applied Flyway migrations 1–11 and passed health/readiness probes. The unused Spring Security generated-user auto-configuration is excluded; dev/prod startup logs were verified not to emit a generated password, and JWT workflows still pass. This is not a production-readiness approval: no production deployment was available, the worktree remains dirty, and the observed Piston container is privileged and lacks memory/PID limits.
 
 Tests use the project's Spring Boot test setup and H2 where an isolated relational database is needed. The MySQL application database is not required for the test suite.
 
@@ -731,6 +812,7 @@ Tests use the project's Spring Boot test setup and H2 where an isolated relation
 ## Current limitations and future improvements
 
 - The unpaginated `GET /api/jobs` and `GET /api/applications` routes remain available for compatibility. Use their `/page` alternatives for bounded retrieval on larger datasets.
+- Students can update their name, phone, department, graduation year, and CGPA from the dashboard. The account email remains read-only.
 - Placement readiness and skill recommendations are heuristic, data-dependent signals based on current skills, open jobs, and application records.
 - Application and learning-history coverage starts when history recording was introduced. Earlier status/progress transitions are not available and are not backfilled.
 - Analytics reports current application statuses for submissions in the selected date range; it does not reconstruct historical status as-of each date.

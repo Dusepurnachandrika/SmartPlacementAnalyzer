@@ -17,7 +17,7 @@ public record StudentRequest(
 
         @NotBlank
         @Email
-        @Size(max = 150)
+        @Size(max = 254)
         String email,
 
         @Size(max = 15)

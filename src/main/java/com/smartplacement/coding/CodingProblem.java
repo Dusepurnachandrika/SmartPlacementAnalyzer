@@ -124,6 +124,15 @@ public class CodingProblem {
     @OrderBy("hintOrder ASC")
     private Set<CodingProblemHint> hints = new LinkedHashSet<>();
 
+    @OneToMany(
+            mappedBy = "problem",
+            fetch = FetchType.LAZY,
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @OrderBy("testOrder ASC")
+    private Set<CodingProblemTestCase> testCases = new LinkedHashSet<>();
+
     public CodingProblem() {
     }
 

@@ -37,6 +37,34 @@ public class StudentService {
         throw new AccessDeniedException("Access denied");
     }
 
+    @Transactional(readOnly = true)
+    public Student getMyProfile(JwtPrincipal principal) {
+        return requireStudentProfile(principal);
+    }
+
+    @Transactional
+    public Student updateMyProfile(JwtPrincipal principal, StudentProfileUpdateRequest request) {
+        Student student = requireStudentProfile(principal);
+
+        if (request.fullName() != null) {
+            student.setFullName(request.fullName().trim());
+        }
+        if (request.phone() != null) {
+            student.setPhone(request.phone().isBlank() ? null : request.phone().trim());
+        }
+        if (request.branch() != null) {
+            student.setBranch(request.branch().isBlank() ? null : request.branch().trim());
+        }
+        if (request.graduationYear() != null) {
+            student.setGraduationYear(request.graduationYear());
+        }
+        if (request.cgpa() != null) {
+            student.setCgpa(request.cgpa());
+        }
+
+        return saveStudent(student);
+    }
+
     @Transactional
     public Student createStudent(StudentRequest request) {
 
@@ -59,13 +87,16 @@ public class StudentService {
     public Student updateStudent(Long id, StudentRequest request, JwtPrincipal principal) {
 
         Student student = getStudentById(id, principal);
+        boolean mayChangeEmail = principal.role() == UserRole.ADMIN;
 
-        if (studentRepository.existsByEmailAndIdNot(request.email(), id)) {
+        if (mayChangeEmail && studentRepository.existsByEmailAndIdNot(request.email(), id)) {
             throw new StudentEmailConflictException();
         }
 
         student.setFullName(request.fullName());
-        student.setEmail(request.email());
+        if (mayChangeEmail) {
+            student.setEmail(request.email());
+        }
         student.setPhone(request.phone());
         student.setBranch(request.branch());
         student.setGraduationYear(request.graduationYear());
@@ -81,6 +112,14 @@ public class StudentService {
 
     private Student requireStudentById(Long id) {
         return studentRepository.findById(id)
+                .orElseThrow(StudentNotFoundException::new);
+    }
+
+    private Student requireStudentProfile(JwtPrincipal principal) {
+        if (principal == null || principal.role() != UserRole.STUDENT) {
+            throw new AccessDeniedException("Access denied");
+        }
+        return studentRepository.findOneByUser_Id(requireStudentUserId(principal))
                 .orElseThrow(StudentNotFoundException::new);
     }
 

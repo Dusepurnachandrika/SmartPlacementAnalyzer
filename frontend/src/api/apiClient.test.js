@@ -1,0 +1,121 @@
+import { AxiosError } from "axios";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  apiClient,
+  getMyStudentProfile,
+  loginRequest,
+  updateMyStudentProfile,
+} from "./apiClient.js";
+
+function successAdapter(data) {
+  return vi.fn(async (config) => ({
+    data,
+    status: 200,
+    statusText: "OK",
+    headers: {},
+    config,
+    request: {},
+  }));
+}
+
+function installWindow(token = null) {
+  const windowStub = {
+    sessionStorage: {
+      getItem: (key) => key === "smart-placement.access-token" ? token : null,
+    },
+    dispatchEvent: vi.fn(),
+  };
+  vi.stubGlobal("window", windowStub);
+  return windowStub;
+}
+
+describe("API client authentication and error handling", () => {
+  let originalAdapter;
+
+  beforeEach(() => {
+    originalAdapter = apiClient.defaults.adapter;
+  });
+
+  afterEach(() => {
+    apiClient.defaults.adapter = originalAdapter;
+    vi.unstubAllGlobals();
+  });
+
+  it("uses the configured backend base URL", () => {
+    expect(apiClient.defaults.baseURL).toBe("http://localhost:8080");
+  });
+
+  it("attaches the stored bearer token to authenticated requests", async () => {
+    installWindow("test-token");
+    const adapter = successAdapter({ ok: true });
+
+    await apiClient.get("/api/students/me/dashboard", { adapter });
+
+    expect(adapter.mock.calls[0][0].headers.Authorization).toBe("Bearer test-token");
+  });
+
+  it("does not attach a bearer token to login requests", async () => {
+    installWindow("existing-token");
+    const adapter = successAdapter({ accessToken: "new-token" });
+    apiClient.defaults.adapter = adapter;
+
+    await loginRequest({ email: "test@example.com", password: "example-password" });
+
+    expect(adapter.mock.calls[0][0].url).toBe("/api/auth/login");
+    expect(adapter.mock.calls[0][0].headers.Authorization).toBeUndefined();
+  });
+
+  it("reads and updates only the authenticated student's profile endpoint", async () => {
+    installWindow("student-token");
+    const profile = {
+      fullName: "Updated Student",
+      phone: "5551234567",
+      branch: "Computer Science",
+      graduationYear: 2028,
+      cgpa: 8.25,
+    };
+    const adapter = successAdapter(profile);
+    apiClient.defaults.adapter = adapter;
+
+    await getMyStudentProfile();
+    await updateMyStudentProfile(profile);
+
+    expect(adapter).toHaveBeenCalledTimes(2);
+    expect(adapter.mock.calls[0][0]).toMatchObject({
+      method: "get",
+      url: "/api/students/me/profile",
+    });
+    expect(adapter.mock.calls[1][0]).toMatchObject({
+      method: "put",
+      url: "/api/students/me/profile",
+      headers: { Authorization: "Bearer student-token" },
+    });
+    expect(JSON.parse(adapter.mock.calls[1][0].data)).toEqual(profile);
+  });
+
+  it("turns an authenticated 401 into a session-expiration event", async () => {
+    const windowStub = installWindow("expired-token");
+    const adapter = vi.fn(async (config) => {
+      const response = {
+        data: { detail: "Token has expired." },
+        status: 401,
+        statusText: "Unauthorized",
+        headers: {},
+        config,
+        request: {},
+      };
+      throw new AxiosError("Request failed", "ERR_BAD_REQUEST", config, {}, response);
+    });
+
+    await expect(apiClient.get("/api/students/me/dashboard", { adapter }))
+      .rejects.toMatchObject({
+        name: "ApiError",
+        status: 401,
+        message: "Token has expired.",
+      });
+
+    expect(windowStub.dispatchEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "auth:unauthorized" }),
+    );
+  });
+});

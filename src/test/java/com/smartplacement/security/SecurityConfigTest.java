@@ -54,6 +54,7 @@ import com.smartplacement.student.SkillRecommendationExampleJob;
 import com.smartplacement.student.SkillRecommendationPriority;
 import com.smartplacement.student.SkillRecommendationResponse;
 import com.smartplacement.student.StudentRequest;
+import com.smartplacement.student.StudentProfileUpdateRequest;
 import com.smartplacement.student.StudentService;
 import com.smartplacement.student.StudentSkillRecommendationService;
 import com.smartplacement.student.StudentLearningRoadmapService;
@@ -173,9 +174,14 @@ class SecurityConfigTest {
     void setUp() {
         when(studentService.getAllStudents(any(JwtPrincipal.class))).thenReturn(List.of());
         when(studentService.getStudentById(eq(1L), any(JwtPrincipal.class))).thenReturn(student());
+        when(studentService.getMyProfile(any(JwtPrincipal.class))).thenReturn(student());
         when(studentService.createStudent(any(StudentRequest.class))).thenReturn(student());
         when(studentService.updateStudent(eq(1L), any(StudentRequest.class), any(JwtPrincipal.class)))
                 .thenReturn(student());
+        when(studentService.updateMyProfile(
+                any(JwtPrincipal.class),
+                any(StudentProfileUpdateRequest.class)
+        )).thenReturn(student());
         when(companyService.getAllCompanies()).thenReturn(List.of());
         when(companyService.getCompanyById(1L)).thenReturn(company());
         when(companyService.createCompany(any(CompanyRequest.class))).thenReturn(company());
@@ -585,6 +591,63 @@ class SecurityConfigTest {
     }
 
     @Test
+    void onlyStudentsCanReadAndUpdateTheirOwnProfile() throws Exception {
+        String studentToken = "Bearer " + tokenFor(UserRole.STUDENT);
+        String profileUpdate = """
+                {"fullName":"Updated Student","phone":"5551234567","branch":"Computer Science",
+                 "graduationYear":2028,"cgpa":8.25}
+                """;
+
+        mockMvc.perform(get("/api/students/me/profile").header("Authorization", studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("student@example.com"));
+        mockMvc.perform(put("/api/students/me/profile")
+                        .header("Authorization", studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileUpdate))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Test Student"));
+
+        for (UserRole role : List.of(UserRole.ADMIN, UserRole.COMPANY)) {
+            String token = "Bearer " + tokenFor(role);
+            mockMvc.perform(get("/api/students/me/profile").header("Authorization", token))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put("/api/students/me/profile")
+                            .header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(profileUpdate))
+                    .andExpect(status().isForbidden());
+        }
+
+        mockMvc.perform(get("/api/students/me/profile"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/students/me/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileUpdate))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void invalidStudentProfileUpdatesAreRejected() throws Exception {
+        String token = "Bearer " + tokenFor(UserRole.STUDENT);
+
+        mockMvc.perform(put("/api/students/me/profile")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"   ","graduationYear":2041,"cgpa":10.01}
+                                """))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/students/me/profile")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"1234567890123456","branch":"This department name is far too long to fit"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void adminsRetainStudentProfileManagement() throws Exception {
         String adminToken = tokenFor(UserRole.ADMIN);
 
@@ -671,6 +734,18 @@ class SecurityConfigTest {
     void healthEndpointRemainsPublic() throws Exception {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void actuatorManagementEndpointsAreRestrictedAndPasswordResetIsNotPublic() throws Exception {
+        mockMvc.perform(get("/actuator/env"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/env")
+                        .header("Authorization", "Bearer " + tokenFor(UserRole.STUDENT)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/auth/password-reset"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
