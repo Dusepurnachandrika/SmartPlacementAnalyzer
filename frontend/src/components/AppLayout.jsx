@@ -55,6 +55,12 @@ export default function AppLayout() {
               </NavLink>
               <NavLink
                 className={({ isActive }) => `nav-link${isActive ? " nav-link-active" : ""}`}
+                to="/student/job-finder"
+              >
+                External jobs
+              </NavLink>
+              <NavLink
+                className={({ isActive }) => `nav-link${isActive ? " nav-link-active" : ""}`}
                 to="/student/learning-roadmap"
               >
                 Learning roadmap

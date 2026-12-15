@@ -2074,6 +2074,206 @@ h3,
   .student-skill-actions .button {
     flex: 1;
   }
+}
+
+.job-finder-panel {
+  gap: 20px;
+}
+
+.job-finder-form {
+  display: grid;
+  gap: 20px;
+}
+
+.job-finder-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.job-finder-field {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.job-finder-field label {
+  color: #263951;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.job-finder-field input,
+.job-finder-field select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #d9e2ec;
+  border-radius: 9px;
+  color: var(--ink);
+  background-color: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.job-finder-field input:focus,
+.job-finder-field select:focus {
+  border-color: var(--teal);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(8 127 130 / 11%);
+}
+
+.job-finder-hint,
+.job-finder-submit-row > span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.job-finder-suggestion,
+.job-finder-skill-note {
+  margin: 0;
+  color: #4b6376;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.job-finder-suggestion strong {
+  color: var(--teal-dark);
+}
+
+.job-finder-submit-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 13px;
+}
+
+.job-finder-search-button {
+  min-height: 45px;
+  padding: 0 17px;
+}
+
+.job-finder-results {
+  display: grid;
+  gap: 17px;
+}
+
+.job-finder-criteria {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+}
+
+.job-finder-criteria h2 {
+  margin: 0;
+  color: #243b53;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.job-finder-criteria-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  margin: 0;
+}
+
+.job-finder-criteria-list div {
+  min-width: 0;
+}
+
+.job-finder-criteria-list dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.job-finder-criteria-list dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.job-finder-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.job-finder-platform-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 21px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(22 46 77 / 4%);
+}
+
+.job-finder-platform-card .eyebrow {
+  margin-bottom: 6px;
+}
+
+.job-finder-platform-card h2 {
+  margin: 0 0 8px;
+  color: #243b53;
+  font-size: 18px;
+}
+
+.job-finder-platform-card p:not(.eyebrow) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.job-finder-platform-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.job-finder-platform-actions .button {
+  min-height: 40px;
+  padding: 0 13px;
+  font-size: 11px;
+}
+
+.job-finder-disclaimer {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 700px) {
+  .job-finder-fields,
+  .job-finder-platform-grid,
+  .job-finder-criteria {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-finder-criteria-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .job-finder-platform-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-finder-platform-actions .button,
+  .job-finder-search-button {
+    width: 100%;
+  }
 
   .student-page-state {
     min-height: 0;

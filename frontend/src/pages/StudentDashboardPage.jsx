@@ -353,6 +353,14 @@ export default function StudentDashboardPage() {
             </span>
             <span className="student-quick-link-arrow" aria-hidden="true">&rarr;</span>
           </Link>
+          <Link className="student-quick-link" to="/student/job-finder">
+            <span className="student-quick-link-mark" aria-hidden="true">07</span>
+            <span>
+              <strong>Find external jobs</strong>
+              <span>Search Naukri, LinkedIn, Indeed, and Foundit.</span>
+            </span>
+            <span className="student-quick-link-arrow" aria-hidden="true">&rarr;</span>
+          </Link>
         </div>
       </section>
 

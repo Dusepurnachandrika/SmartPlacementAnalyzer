@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/AppLayout.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
@@ -29,6 +30,8 @@ import {
   RequireRole,
   dashboardPathForRole,
 } from "./routes/ProtectedRoutes.jsx";
+
+const StudentJobFinderPage = lazy(() => import("./pages/StudentJobFinderPage.jsx"));
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -79,6 +82,22 @@ export default function App() {
             element={
               <RequireRole role="STUDENT">
                 <StudentJobMatchingPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/job-finder"
+            element={
+              <RequireRole role="STUDENT">
+                <Suspense
+                  fallback={
+                    <div className="student-page-loading" role="status" aria-live="polite">
+                      Loading External Job Finder...
+                    </div>
+                  }
+                >
+                  <StudentJobFinderPage />
+                </Suspense>
               </RequireRole>
             }
           />
