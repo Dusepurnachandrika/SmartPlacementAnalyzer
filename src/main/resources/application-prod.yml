@@ -43,7 +43,8 @@ app:
     expiration-seconds: ${APP_JWT_EXPIRATION_SECONDS:3600}
   coding:
     execution:
-      piston-base-url: ${PISTON_BASE_URL}
+      enabled: ${APP_CODING_EXECUTION_ENABLED:false}
+      piston-base-url: ${PISTON_BASE_URL:}
       piston-mtls-required: true
       piston-trust-store-path: ${PISTON_TLS_TRUSTSTORE_PATH:}
       piston-trust-store-password: ${PISTON_TLS_TRUSTSTORE_PASSWORD:}

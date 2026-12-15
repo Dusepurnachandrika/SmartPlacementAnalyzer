@@ -2,7 +2,6 @@ package com.smartplacement.coding;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -10,7 +9,8 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app.coding.execution")
 public class CodeExecutionProperties {
 
-    @NotBlank
+    private boolean enabled = true;
+
     private String pistonBaseUrl = "http://localhost:2000";
 
     private boolean pistonMtlsRequired;
@@ -56,6 +56,14 @@ public class CodeExecutionProperties {
     @Min(256)
     @Max(65_536)
     private int maxOutputCharacters = 16_384;
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
 
     public String getPistonBaseUrl() {
         return pistonBaseUrl;

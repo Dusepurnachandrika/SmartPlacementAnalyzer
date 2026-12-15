@@ -238,12 +238,13 @@ Supply these values through the hosting platform's secret/environment manager. D
 | `DB_USERNAME` / `DB_PASSWORD` | Required application database credentials. Grant the account only the permissions needed to run migrations and the application. |
 | `JWT_SECRET` | Required private, randomly generated secret of at least 32 UTF-8 bytes. |
 | `APP_CORS_ALLOWED_ORIGINS` | Required comma-separated HTTPS origins, with no wildcard, path, query, or fragment. |
-| `PISTON_BASE_URL` | Required HTTPS URL for the private Piston mTLS gateway on the dedicated worker. Production startup rejects HTTP. |
+| `APP_CODING_EXECUTION_ENABLED` | Optional; defaults to `false` in production. When false, execution and submission return HTTP 503 and no Piston client or Piston URL is required. |
+| `PISTON_BASE_URL` | Required only when `APP_CODING_EXECUTION_ENABLED=true`; must be an HTTPS URL for the private Piston mTLS gateway. |
 | `PORT` | Optional server port; defaults to `8080`. |
 
 `DB_POOL_SIZE` defaults to 10 and `APP_JWT_EXPIRATION_SECONDS` defaults to 3600; both may be overridden, but neither currently has an explicit upper bound. The production guard requires a positive JWT expiration. The numeric `PISTON_*` timeout, memory, and output settings have defaults and are validated against the ranges in `CodeExecutionProperties`. `app.bootstrap.admin.enabled` is forced off by the production profile; setting it to `true` prevents startup. There is no password-reset endpoint or password-reset implementation in this application.
 
-The development profile keeps `http://localhost:2000` with mTLS disabled. The `prod` profile always requires HTTPS plus `PISTON_TLS_TRUSTSTORE_PATH`, `PISTON_TLS_TRUSTSTORE_PASSWORD`, `PISTON_TLS_KEYSTORE_PATH`, and `PISTON_TLS_KEYSTORE_PASSWORD`; missing or invalid stores fail startup. Truststore and keystore types default to `PKCS12`. `PISTON_TLS_KEY_PASSWORD` is optional and defaults to the keystore password. Supply store files via read-only secret mounts and passwords from the deployment secret manager; never commit populated values. Production does not fall back to HTTP after TLS or certificate verification errors.
+The development profile enables execution by default and keeps `http://localhost:2000` with mTLS disabled. The `prod` profile disables execution by default, allowing the rest of the application to run without a Piston service. Keep `APP_CODING_EXECUTION_ENABLED=false` for a Railway deployment without remote code execution. When execution is enabled, production requires HTTPS plus `PISTON_TLS_TRUSTSTORE_PATH`, `PISTON_TLS_TRUSTSTORE_PASSWORD`, `PISTON_TLS_KEYSTORE_PATH`, and `PISTON_TLS_KEYSTORE_PASSWORD`; missing or invalid stores fail startup. Truststore and keystore types default to `PKCS12`. `PISTON_TLS_KEY_PASSWORD` is optional and defaults to the keystore password. Supply store files via read-only secret mounts and passwords from the deployment secret manager; never commit populated values. Production does not fall back to HTTP after TLS or certificate verification errors.
 
 ### Piston execution worker
 

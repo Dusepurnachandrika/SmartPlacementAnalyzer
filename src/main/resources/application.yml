@@ -33,6 +33,7 @@ app:
     expiration-seconds: ${APP_JWT_EXPIRATION_SECONDS:3600}
   coding:
     execution:
+      enabled: ${APP_CODING_EXECUTION_ENABLED:true}
       piston-base-url: ${PISTON_BASE_URL:http://localhost:2000}
       piston-mtls-required: ${PISTON_MTLS_REQUIRED:false}
       piston-trust-store-path: ${PISTON_TLS_TRUSTSTORE_PATH:}

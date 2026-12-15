@@ -1,6 +1,7 @@
 package com.smartplacement.coding;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -138,6 +139,29 @@ class CodeExecutionConfigurationTest {
     }
 
     @Test
+    void disabledExecutionDoesNotCreateOrRequirePistonClient() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(
+                        CodeExecutionConfiguration.class,
+                        CodeExecutionService.class,
+                        PistonRestClient.class)
+                .withPropertyValues(
+                        "app.coding.execution.enabled=false",
+                        "app.coding.execution.piston-base-url=")
+                .run(context -> {
+                    assertNull(context.getStartupFailure());
+                    assertNotNull(context.getBean(CodeExecutionService.class));
+                    assertFalse(context.containsBean("pistonHttpRestClient"));
+                    assertFalse(context.containsBean("pistonRestClient"));
+                    assertThrows(
+                            CodeExecutionDisabledException.class,
+                            () -> context.getBean(CodeExecutionService.class).execute(
+                                    new CodeExecutionRequest("JAVA", "class Main {}", ""))
+                    );
+                });
+    }
+
+    @Test
     void rejectsHttpWhenMtlsIsRequired() {
         CodeExecutionProperties properties = new CodeExecutionProperties();
         properties.setPistonMtlsRequired(true);
@@ -190,6 +214,7 @@ class CodeExecutionConfigurationTest {
                 .withUserConfiguration(CodeExecutionConfiguration.class)
                 .withPropertyValues(
                         "spring.profiles.active=prod",
+                        "app.coding.execution.enabled=true",
                         "PISTON_BASE_URL=https://piston.internal:8443")
                 .run(context -> {
                     assertNotNull(context.getStartupFailure());
@@ -204,6 +229,7 @@ class CodeExecutionConfigurationTest {
                 .withUserConfiguration(CodeExecutionConfiguration.class)
                 .withPropertyValues(
                         "spring.profiles.active=prod",
+                        "app.coding.execution.enabled=true",
                         "PISTON_BASE_URL=https://piston.internal:8443",
                         "PISTON_TLS_TRUSTSTORE_PATH=" + trustedGatewayStore,
                         "PISTON_TLS_TRUSTSTORE_PASSWORD=" + testStorePassword,

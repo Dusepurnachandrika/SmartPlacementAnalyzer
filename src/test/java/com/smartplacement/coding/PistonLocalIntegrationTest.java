@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.stream.Stream;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -25,8 +26,12 @@ class PistonLocalIntegrationTest {
         properties = new CodeExecutionProperties();
         properties.setPistonBaseUrl(System.getProperty("piston.base-url", "http://localhost:2000"));
         RestClient restClient = new CodeExecutionConfiguration().pistonHttpRestClient(properties);
+        StaticListableBeanFactory beanFactory = new StaticListableBeanFactory();
+        beanFactory.addBean(
+                "pistonExecutionClient",
+                new PistonRestClient(restClient, JsonMapper.builder().build()));
         service = new CodeExecutionService(
-                new PistonRestClient(restClient, JsonMapper.builder().build()),
+                beanFactory.getBeanProvider(PistonExecutionClient.class),
                 properties
         );
     }

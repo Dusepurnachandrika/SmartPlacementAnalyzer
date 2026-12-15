@@ -19,7 +19,8 @@ public class ProductionConfigurationGuard {
             @Value("${app.jwt.expiration-seconds:3600}") long jwtExpirationSeconds,
             @Value("${app.cors.allowed-origins}") String allowedOrigins,
             @Value("${app.bootstrap.admin.enabled:false}") boolean adminBootstrapEnabled,
-            @Value("${app.coding.execution.piston-base-url}") String pistonBaseUrl) {
+            @Value("${app.coding.execution.enabled:false}") boolean codeExecutionEnabled,
+            @Value("${app.coding.execution.piston-base-url:}") String pistonBaseUrl) {
         if (isBlank(datasourceUrl) || !datasourceUrl.startsWith("jdbc:mysql://")) {
             throw new IllegalStateException("DB_URL must be a MySQL JDBC URL in production");
         }
@@ -36,7 +37,9 @@ public class ProductionConfigurationGuard {
         if (adminBootstrapEnabled) {
             throw new IllegalStateException("Admin bootstrap must be disabled in production");
         }
-        validatePistonBaseUrl(pistonBaseUrl);
+        if (codeExecutionEnabled) {
+            validatePistonBaseUrl(pistonBaseUrl);
+        }
     }
 
     private static void validateAllowedOrigins(String allowedOrigins) {

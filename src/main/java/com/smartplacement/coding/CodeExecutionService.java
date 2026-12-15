@@ -2,6 +2,7 @@ package com.smartplacement.coding;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -10,15 +11,20 @@ public class CodeExecutionService {
     private static final int MAX_SOURCE_BYTES = 65_536;
     private static final int MAX_STDIN_BYTES = 16_384;
 
-    private final PistonExecutionClient pistonClient;
+    private final ObjectProvider<PistonExecutionClient> pistonClientProvider;
     private final CodeExecutionProperties properties;
 
-    public CodeExecutionService(PistonExecutionClient pistonClient, CodeExecutionProperties properties) {
-        this.pistonClient = pistonClient;
+    public CodeExecutionService(
+            ObjectProvider<PistonExecutionClient> pistonClientProvider,
+            CodeExecutionProperties properties) {
+        this.pistonClientProvider = pistonClientProvider;
         this.properties = properties;
     }
 
     public CodeExecutionResponse execute(CodeExecutionRequest request) {
+        if (!properties.isEnabled()) {
+            throw new CodeExecutionDisabledException();
+        }
         String sourceCode = request.sourceCode();
         String stdin = request.stdin() == null ? "" : request.stdin();
         if (sourceCode.getBytes(StandardCharsets.UTF_8).length > MAX_SOURCE_BYTES) {
@@ -39,7 +45,7 @@ public class CodeExecutionService {
                 properties.getCompileMemoryLimitMb() * 1024 * 1024,
                 properties.getRunMemoryLimitMb() * 1024 * 1024
         );
-        PistonExecutionResult result = pistonClient.execute(pistonRequest);
+        PistonExecutionResult result = pistonClientProvider.getObject().execute(pistonRequest);
         return toResponse(result, language);
     }
 

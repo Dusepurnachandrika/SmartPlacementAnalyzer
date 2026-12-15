@@ -15,6 +15,7 @@ import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.TrustManagerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,6 +27,11 @@ import org.springframework.web.client.RestClient;
 public class CodeExecutionConfiguration {
 
     @Bean
+    @ConditionalOnProperty(
+            prefix = "app.coding.execution",
+            name = "enabled",
+            havingValue = "true",
+            matchIfMissing = true)
     public RestClient pistonHttpRestClient(
             CodeExecutionProperties properties) {
         URI baseUri = URI.create(properties.getPistonBaseUrl());

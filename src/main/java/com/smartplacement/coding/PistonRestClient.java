@@ -6,6 +6,7 @@ import java.net.http.HttpTimeoutException;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,11 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
+@ConditionalOnProperty(
+        prefix = "app.coding.execution",
+        name = "enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class PistonRestClient implements PistonExecutionClient {
 
     private static final int MAX_RESPONSE_BYTES = 4_194_304;

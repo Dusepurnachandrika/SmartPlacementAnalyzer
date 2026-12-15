@@ -18,6 +18,7 @@ class CodeExecutionPropertiesTest {
             Validator validator = validatorFactory.getValidator();
             CodeExecutionProperties properties = new CodeExecutionProperties();
 
+            assertTrue(properties.isEnabled());
             assertEquals(3_000, properties.getRunTimeoutMs());
             assertTrue(validator.validate(properties).isEmpty());
 

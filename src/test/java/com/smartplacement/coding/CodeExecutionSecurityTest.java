@@ -2,6 +2,8 @@ package com.smartplacement.coding;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -22,7 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
-@WebMvcTest(controllers = CodeExecutionController.class)
+@WebMvcTest(controllers = {CodeExecutionController.class, CodingSubmissionController.class})
 @Import({
         SecurityConfig.class,
         JwtTokenService.class,
@@ -43,6 +45,9 @@ class CodeExecutionSecurityTest {
 
     @MockitoBean
     private CodeExecutionService codeExecutionService;
+
+    @MockitoBean
+    private CodingSubmissionService codingSubmissionService;
 
     @Test
     void endpointRequiresStudentRole() throws Exception {
@@ -130,6 +135,29 @@ class CodeExecutionSecurityTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.detail")
                         .value("Code execution service rejected the execution request"));
+    }
+
+    @Test
+    void returnsServiceUnavailableWhenExecutionIsDisabledForExecuteAndSubmit() throws Exception {
+        when(codeExecutionService.execute(new CodeExecutionRequest("JAVA", "class Main {}", "")))
+                .thenThrow(new CodeExecutionDisabledException());
+        when(codingSubmissionService.submit(
+                eq("find-pair-target-sum"),
+                any(),
+                any()))
+                .thenThrow(new CodeExecutionDisabledException());
+        String authorization = "Bearer " + tokenFor(UserRole.STUDENT);
+
+        postJson(authorization, "{\"language\":\"JAVA\",\"sourceCode\":\"class Main {}\",\"stdin\":\"\"}")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("Code execution is temporarily disabled"));
+
+        mockMvc.perform(post("/api/coding/problems/find-pair-target-sum/submit")
+                        .header("Authorization", authorization)
+                        .contentType("application/json")
+                        .content("{\"language\":\"JAVA\",\"sourceCode\":\"class Main {}\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("Code execution is temporarily disabled"));
     }
 
     private org.springframework.test.web.servlet.ResultActions postJson(String authorization, String json)

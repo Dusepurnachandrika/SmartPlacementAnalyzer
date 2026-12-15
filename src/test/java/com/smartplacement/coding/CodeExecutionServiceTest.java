@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.stream.Stream;
+import org.springframework.beans.factory.ObjectProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,13 +28,17 @@ class CodeExecutionServiceTest {
     @Mock
     private PistonExecutionClient pistonClient;
 
+    @Mock
+    private ObjectProvider<PistonExecutionClient> pistonClientProvider;
+
     private CodeExecutionProperties properties;
     private CodeExecutionService service;
 
     @BeforeEach
     void setUp() {
         properties = new CodeExecutionProperties();
-        service = new CodeExecutionService(pistonClient, properties);
+        lenient().when(pistonClientProvider.getObject()).thenReturn(pistonClient);
+        service = new CodeExecutionService(pistonClientProvider, properties);
     }
 
     @ParameterizedTest
@@ -102,7 +109,7 @@ class CodeExecutionServiceTest {
     @Test
     void reportsRuntimeFailureAndLimitsReturnedStreams() {
         properties.setMaxOutputCharacters(4);
-        service = new CodeExecutionService(pistonClient, properties);
+        service = new CodeExecutionService(pistonClientProvider, properties);
         when(pistonClient.execute(any()))
                 .thenReturn(result(null, stageWithPistonTimings("123456", "abcdef", 2, 75.0, 100.0)));
 
@@ -120,6 +127,19 @@ class CodeExecutionServiceTest {
     @MethodSource("oversizedRequests")
     void rejectsInputsAboveUtf8ByteLimits(CodeExecutionRequest request) {
         assertThrows(InvalidCodeExecutionRequestException.class, () -> service.execute(request));
+    }
+
+    @Test
+    void refusesExecutionWhenDisabledWithoutResolvingPistonClient() {
+        properties.setEnabled(false);
+
+        assertThrows(
+                CodeExecutionDisabledException.class,
+                () -> service.execute(new CodeExecutionRequest("JAVA", "class Main {}", ""))
+        );
+
+        verify(pistonClientProvider, never()).getObject();
+        verify(pistonClient, never()).execute(any());
     }
 
     private static Stream<Arguments> supportedLanguages() {

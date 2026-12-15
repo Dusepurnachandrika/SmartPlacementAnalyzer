@@ -11,6 +11,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(basePackageClasses = CodeExecutionController.class)
 public class CodeExecutionExceptionHandler {
 
+    @ExceptionHandler(CodeExecutionDisabledException.class)
+    public ResponseEntity<ProblemDetail> handleCodeExecutionDisabled() {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Code execution is temporarily disabled");
+    }
+
     @ExceptionHandler(InvalidCodeExecutionRequestException.class)
     public ResponseEntity<ProblemDetail> handleInvalidRequest(InvalidCodeExecutionRequestException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage());
