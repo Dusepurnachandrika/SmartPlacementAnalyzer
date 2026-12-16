@@ -29,6 +29,18 @@ public record StudentProfileUpdateRequest(
         @DecimalMin("0.00")
         @DecimalMax("10.00")
         @Digits(integer = 2, fraction = 2)
-        BigDecimal cgpa
+        BigDecimal cgpa,
+
+        @Pattern(regexp = "Java Backend Developer|Full Stack Developer|Python Developer|"
+                + "Frontend Developer|Data Analyst|Software Engineer")
+        String targetRole
 ) {
+    public StudentProfileUpdateRequest(
+            String fullName,
+            String phone,
+            String branch,
+            Integer graduationYear,
+            BigDecimal cgpa) {
+        this(fullName, phone, branch, graduationYear, cgpa, null);
+    }
 }

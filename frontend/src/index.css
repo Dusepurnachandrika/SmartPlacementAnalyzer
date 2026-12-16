@@ -2382,6 +2382,59 @@ h3,
   gap: 15px;
 }
 
+.learning-role-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.learning-role-form {
+  display: grid;
+  gap: 8px;
+}
+
+.learning-role-form > label {
+  color: #405469;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.learning-role-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.learning-role-controls select {
+  min-width: min(100%, 290px);
+  min-height: 43px;
+  flex: 1;
+  padding: 0 11px;
+  border: 1px solid #d7e1ea;
+  border-radius: 8px;
+  color: #344b61;
+  background: #fff;
+  font: inherit;
+  font-size: 11px;
+}
+
+.learning-role-controls select:focus {
+  border-color: var(--teal);
+  outline: 3px solid rgb(8 127 130 / 10%);
+}
+
+.learning-sequence-label,
+.learning-mastered-label {
+  margin: 0;
+  color: var(--teal-dark);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.learning-sequence-label {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .learning-roadmap-list > .student-section-heading {
   margin-bottom: 0;
 }

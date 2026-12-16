@@ -164,7 +164,8 @@ public class StudentController {
                 student.getPhone(),
                 student.getBranch(),
                 student.getGraduationYear(),
-                student.getCgpa()
+                student.getCgpa(),
+                student.getTargetRole()
         );
     }
 }

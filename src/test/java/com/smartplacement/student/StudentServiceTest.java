@@ -136,6 +136,7 @@ class StudentServiceTest {
         ownStudent.setBranch("Computer Science");
         ownStudent.setGraduationYear(2027);
         ownStudent.setCgpa(new BigDecimal("8.25"));
+        ownStudent.setTargetRole("Java Backend Developer");
         when(studentRepository.findOneByUser_Id(42L)).thenReturn(Optional.of(ownStudent));
         when(studentRepository.saveAndFlush(ownStudent)).thenReturn(ownStudent);
 
@@ -151,6 +152,7 @@ class StudentServiceTest {
         assertEquals("Computer Science", updated.getBranch());
         assertEquals(2027, updated.getGraduationYear());
         assertEquals(new BigDecimal("8.25"), updated.getCgpa());
+        assertEquals("Java Backend Developer", updated.getTargetRole());
         assertSame(account, updated.getUser());
         verify(studentRepository).findOneByUser_Id(42L);
     }
@@ -177,6 +179,24 @@ class StudentServiceTest {
         assertEquals("Computer Engineering", updated.getBranch());
         assertEquals(2028, updated.getGraduationYear());
         assertEquals(new BigDecimal("9.25"), updated.getCgpa());
+    }
+
+    @Test
+    void studentCanSelectTargetRoleWithoutOverwritingOtherProfileFields() {
+        Student ownStudent = student(5L, "student@example.com");
+        ownStudent.setBranch("Computer Science");
+        ownStudent.setTargetRole("Java Backend Developer");
+        when(studentRepository.findOneByUser_Id(42L)).thenReturn(Optional.of(ownStudent));
+        when(studentRepository.saveAndFlush(ownStudent)).thenReturn(ownStudent);
+
+        Student updated = studentService.updateMyProfile(
+                studentPrincipal(42L),
+                new StudentProfileUpdateRequest(null, null, null, null, null, "Data Analyst")
+        );
+
+        assertEquals("Data Analyst", updated.getTargetRole());
+        assertEquals("Computer Science", updated.getBranch());
+        assertEquals("student@example.com", updated.getEmail());
     }
 
     @Test

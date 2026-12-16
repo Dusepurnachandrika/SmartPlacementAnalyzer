@@ -58,7 +58,8 @@ class StudentLearningProgressServiceTest {
                 studentRepository,
                 progressRepository,
                 progressHistoryRepository,
-                userRepository
+                userRepository,
+                new CareerRoleCatalog()
         );
     }
 
@@ -172,7 +173,7 @@ class StudentLearningProgressServiceTest {
     }
 
     @Test
-    void rejectsSkillsThatAreNotCurrentlyRecommended() {
+    void rejectsSkillsThatAreNotPartOfTheSelectedCareerRoadmap() {
         prepareRecommendations();
 
         assertThrows(
@@ -186,6 +187,69 @@ class StudentLearningProgressServiceTest {
         verify(studentRepository, never()).findByIdForUpdate(anyLong());
         verify(progressRepository, never()).save(any(StudentLearningProgress.class));
         verify(progressHistoryRepository, never()).save(any(StudentLearningProgressHistory.class));
+    }
+
+    @Test
+    void reusesExistingProgressStoredUnderARoleSkillAlias() {
+        when(recommendationService.getLearningProfileSnapshot(studentPrincipal))
+                .thenReturn(new StudentLearningProfileSnapshot(
+                        101L,
+                        "Asha",
+                        "Java Backend Developer",
+                        List.of()
+                ));
+        prepareStudentLock();
+        StudentLearningProgress existing = progress(
+                student,
+                "Java",
+                "java",
+                LearningProgressStatus.IN_PROGRESS
+        );
+        existing.setId(99L);
+        when(progressRepository.findByStudent_IdAndNormalizedSkillName(101L, "core java"))
+                .thenReturn(Optional.empty());
+        when(progressRepository.findByStudent_IdAndNormalizedSkillName(101L, "java"))
+                .thenReturn(Optional.of(existing));
+        when(progressRepository.save(existing)).thenReturn(existing);
+        prepareHistoryPersistence();
+
+        LearningRoadmapProgressResponse response = progressService.updateProgress(
+                studentPrincipal,
+                new LearningRoadmapProgressRequest("Core Java", LearningProgressStatus.COMPLETED)
+        );
+
+        assertEquals("Core Java", response.skillName());
+        assertEquals(99L, existing.getId());
+        ArgumentCaptor<StudentLearningProgressHistory> captor =
+                ArgumentCaptor.forClass(StudentLearningProgressHistory.class);
+        verify(progressHistoryRepository).save(captor.capture());
+        assertEquals("Core Java", captor.getValue().getSkillName());
+        assertEquals("core java", captor.getValue().getNormalizedSkillName());
+        assertEquals(LearningProgressStatus.IN_PROGRESS, captor.getValue().getFromStatus());
+        assertEquals(LearningProgressStatus.COMPLETED, captor.getValue().getToStatus());
+        verify(progressRepository, times(1)).save(existing);
+    }
+
+    @Test
+    void rejectsProgressChangesForSkillsAlreadyInTheStudentSkillList() {
+        when(recommendationService.getLearningProfileSnapshot(studentPrincipal))
+                .thenReturn(new StudentLearningProfileSnapshot(
+                        101L,
+                        "Asha",
+                        "Java Backend Developer",
+                        List.of("Java")
+                ));
+
+        assertThrows(
+                InvalidLearningProgressException.class,
+                () -> progressService.updateProgress(
+                        studentPrincipal,
+                        new LearningRoadmapProgressRequest("Core Java", LearningProgressStatus.IN_PROGRESS)
+                )
+        );
+
+        verify(studentRepository, never()).findByIdForUpdate(anyLong());
+        verify(progressRepository, never()).save(any(StudentLearningProgress.class));
     }
 
     @Test
@@ -225,13 +289,13 @@ class StudentLearningProgressServiceTest {
                 )
         );
 
-        verify(recommendationService, never()).getRecommendationSnapshot(any());
+        verify(recommendationService, never()).getLearningProfileSnapshot(any());
         verify(progressHistoryRepository, never()).save(any(StudentLearningProgressHistory.class));
     }
 
     @Test
     void propagatesMissingStudentProfileFromAuthenticatedLookup() {
-        when(recommendationService.getRecommendationSnapshot(studentPrincipal))
+        when(recommendationService.getLearningProfileSnapshot(studentPrincipal))
                 .thenThrow(new StudentNotFoundException());
 
         assertThrows(
@@ -271,9 +335,9 @@ class StudentLearningProgressServiceTest {
     void rejectsNonStudentPrincipalThroughRecommendationOwnershipCheck() {
         JwtPrincipal admin = new JwtPrincipal(1L, "admin@example.com", UserRole.ADMIN);
         JwtPrincipal company = new JwtPrincipal(2L, "company@example.com", UserRole.COMPANY);
-        when(recommendationService.getRecommendationSnapshot(admin))
+        when(recommendationService.getLearningProfileSnapshot(admin))
                 .thenThrow(new AccessDeniedException("Access denied"));
-        when(recommendationService.getRecommendationSnapshot(company))
+        when(recommendationService.getLearningProfileSnapshot(company))
                 .thenThrow(new AccessDeniedException("Access denied"));
 
         assertThrows(
@@ -295,28 +359,12 @@ class StudentLearningProgressServiceTest {
     }
 
     private void prepareRecommendations() {
-        when(recommendationService.getRecommendationSnapshot(studentPrincipal))
-                .thenReturn(new StudentSkillRecommendationSnapshot(
+        when(recommendationService.getLearningProfileSnapshot(studentPrincipal))
+                .thenReturn(new StudentLearningProfileSnapshot(
                         101L,
                         "Asha",
-                        new SkillRecommendationResponse(
-                                2,
-                                2,
-                                List.of(
-                                        new SkillRecommendation(
-                                                "Python",
-                                                2,
-                                                SkillRecommendationPriority.MEDIUM,
-                                                List.of()
-                                        ),
-                                        new SkillRecommendation(
-                                                "Java",
-                                                1,
-                                                SkillRecommendationPriority.LOW,
-                                                List.of()
-                                        )
-                                )
-                        )
+                        "Software Engineer",
+                        List.of()
                 ));
     }
 

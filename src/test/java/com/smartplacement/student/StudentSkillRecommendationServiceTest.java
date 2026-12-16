@@ -145,6 +145,23 @@ class StudentSkillRecommendationServiceTest {
     }
 
     @Test
+    void learningProfileSnapshotIncludesRoleAndSkillsWithoutReadingCompanyJobs() {
+        Student student = student(9L, "Java", "SQL");
+        student.setFullName("Mina");
+        student.setTargetRole("Java Backend Developer");
+        when(studentRepository.findOneByUser_Id(47L)).thenReturn(Optional.of(student));
+
+        StudentLearningProfileSnapshot snapshot =
+                recommendationService.getLearningProfileSnapshot(studentPrincipal(47L));
+
+        assertEquals(9L, snapshot.studentId());
+        assertEquals("Mina", snapshot.studentName());
+        assertEquals("Java Backend Developer", snapshot.targetRole());
+        assertEquals(List.of("Java", "SQL"), snapshot.skills());
+        verify(jobRepository, never()).findAllByStatusOrderByIdAsc(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void missingStudentProfileUsesTheExistingNotFoundError() {
         when(studentRepository.findOneByUser_Id(46L)).thenReturn(Optional.empty());
 
@@ -155,6 +172,10 @@ class StudentSkillRecommendationServiceTest {
         assertThrows(
                 StudentNotFoundException.class,
                 () -> recommendationService.getRecommendationSnapshot(studentPrincipal(46L))
+        );
+        assertThrows(
+                StudentNotFoundException.class,
+                () -> recommendationService.getLearningProfileSnapshot(studentPrincipal(46L))
         );
 
         verify(jobRepository, never()).findAllByStatusOrderByIdAsc(JobStatus.OPEN);
@@ -169,6 +190,8 @@ class StudentSkillRecommendationServiceTest {
         assertThrows(AccessDeniedException.class, () -> recommendationService.getRecommendations(company));
         assertThrows(AccessDeniedException.class, () -> recommendationService.getRecommendationSnapshot(admin));
         assertThrows(AccessDeniedException.class, () -> recommendationService.getRecommendationSnapshot(company));
+        assertThrows(AccessDeniedException.class, () -> recommendationService.getLearningProfileSnapshot(admin));
+        assertThrows(AccessDeniedException.class, () -> recommendationService.getLearningProfileSnapshot(company));
 
         verify(studentRepository, never()).findOneByUser_Id(org.mockito.ArgumentMatchers.anyLong());
         verify(jobRepository, never()).findAllByStatusOrderByIdAsc(org.mockito.ArgumentMatchers.any());

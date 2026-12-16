@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   getStudentLearningRoadmap,
+  updateMyStudentProfile,
   updateStudentLearningProgress,
 } from "../api/apiClient.js";
 
@@ -25,6 +26,8 @@ function validateRoadmapResponse(response) {
     typeof response.studentName === "string" &&
     typeof response.totalRecommendedSkills === "number" &&
     typeof response.totalEstimatedDurationDays === "number" &&
+    (response.targetRole == null || typeof response.targetRole === "string") &&
+    Array.isArray(response.availableTargetRoles) &&
     typeof response.completedSkills === "number" &&
     typeof response.inProgressSkills === "number" &&
     typeof response.notStartedSkills === "number" &&
@@ -35,6 +38,7 @@ function validateRoadmapResponse(response) {
       typeof item?.skillName === "string" &&
       typeof item.learningLevel === "string" &&
       typeof item.estimatedDurationDays === "number" &&
+      typeof item.mastered === "boolean" &&
       PROGRESS_STATUSES.includes(item.progressStatus) &&
       Array.isArray(item.learningResources) &&
       item.learningResources.every((resource) =>
@@ -61,6 +65,7 @@ function RoadmapLoading() {
 function RoadmapSkillCard({
   item,
   index,
+  stepNumber,
   selectedStatus,
   isSaving,
   savingThisSkill,
@@ -73,6 +78,7 @@ function RoadmapSkillCard({
 
   return (
     <article className="learning-roadmap-card">
+    {stepNumber != null && <p className="learning-sequence-label">Step {stepNumber}</p>}
       <div className="learning-roadmap-card-heading">
         <div>
           <span className={`learning-priority learning-priority-${item.priority?.toLowerCase() ?? "default"}`}>
@@ -80,6 +86,7 @@ function RoadmapSkillCard({
             {" priority"}
           </span>
           <h2>{item.skillName}</h2>
+          {item.mastered && <span className="learning-mastered-label">Already in your skills</span>}
         </div>
         <span className={`learning-status-badge learning-status-${item.progressStatus.toLowerCase()}`}>
           {formatLabel(item.progressStatus)}
@@ -130,7 +137,7 @@ function RoadmapSkillCard({
         <div className="learning-progress-select">
           <label htmlFor={selectId}>Update progress</label>
           <select
-            disabled={isSaving}
+            disabled={isSaving || item.mastered}
             id={selectId}
             onChange={(event) => onStatusChange(item, event.target.value)}
             value={selectedStatus}
@@ -142,7 +149,7 @@ function RoadmapSkillCard({
         </div>
         <button
           className="button button-primary"
-          disabled={isSaving || selectedStatus === item.progressStatus}
+          disabled={isSaving || item.mastered || selectedStatus === item.progressStatus}
           onClick={() => onSave(item)}
           type="button"
         >
@@ -173,6 +180,10 @@ export default function StudentLearningRoadmapPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [savingSkillKey, setSavingSkillKey] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [selectedTargetRole, setSelectedTargetRole] = useState("");
+  const [isSavingRole, setIsSavingRole] = useState(false);
+  const [roleSaveError, setRoleSaveError] = useState("");
+  const [roleSaveNotice, setRoleSaveNotice] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -186,6 +197,7 @@ export default function StudentLearningRoadmapPage() {
         }
         if (!controller.signal.aborted) {
           setRoadmapResponse(response);
+          setSelectedTargetRole(response.targetRole ?? "");
           setSelectedStatuses(
             Object.fromEntries(
               response.roadmap.map((item) => [skillKey(item.skillName), item.progressStatus]),
@@ -217,7 +229,34 @@ export default function StudentLearningRoadmapPage() {
     setSavedSkillKey("");
   }
 
+  async function handleTargetRoleSave(event) {
+    event.preventDefault();
+    if (!selectedTargetRole || !roadmapResponse?.availableTargetRoles.includes(selectedTargetRole)) {
+      setRoleSaveError("Choose a supported target role.");
+      return;
+    }
+
+    setIsSavingRole(true);
+    setRoleSaveError("");
+    setRoleSaveNotice("");
+    try {
+      const updatedProfile = await updateMyStudentProfile({ targetRole: selectedTargetRole });
+      if (updatedProfile?.targetRole !== selectedTargetRole) {
+        throw new Error("The server did not confirm the selected target role.");
+      }
+      setRoleSaveNotice("Your roadmap is being updated for this role.");
+      setLoadAttempt((current) => current + 1);
+    } catch (error) {
+      setRoleSaveError(error.message || "Unable to save your target role.");
+    } finally {
+      setIsSavingRole(false);
+    }
+  }
+
   async function handleSaveProgress(item) {
+    if (item.mastered) {
+      return;
+    }
     const key = skillKey(item.skillName);
     const status = selectedStatuses[key] ?? item.progressStatus;
     if (!PROGRESS_STATUSES.includes(status) || status === item.progressStatus) {
@@ -311,6 +350,12 @@ export default function StudentLearningRoadmapPage() {
   }
 
   const { roadmap } = roadmapResponse;
+  const outstandingRoadmap = roadmap.filter((item) =>
+    !item.mastered && item.progressStatus !== "COMPLETED"
+  );
+  const completedRoadmap = roadmap.filter((item) =>
+    item.mastered || item.progressStatus === "COMPLETED"
+  );
 
   return (
     <div className="student-feature-page">
@@ -328,6 +373,47 @@ export default function StudentLearningRoadmapPage() {
           {roadmapResponse.totalRecommendedSkills} {roadmapResponse.totalRecommendedSkills === 1 ? "skill" : "skills"}
         </span>
       </header>
+
+      <section className="student-feature-panel learning-role-panel" aria-labelledby="learning-role-title">
+        <div className="student-feature-panel-heading">
+          <div>
+            <p className="eyebrow">Personalize your plan</p>
+            <h2 id="learning-role-title">Target career role</h2>
+          </div>
+        </div>
+        <form className="learning-role-form" onSubmit={handleTargetRoleSave}>
+          <label htmlFor="learning-target-role">Choose the role you are preparing for</label>
+          <div className="learning-role-controls">
+            <select
+              id="learning-target-role"
+              onChange={(event) => {
+                setSelectedTargetRole(event.target.value);
+                setRoleSaveError("");
+                setRoleSaveNotice("");
+              }}
+              value={selectedTargetRole}
+            >
+              <option value="">Select a target role</option>
+              {roadmapResponse.availableTargetRoles.map((role) => (
+                <option key={role} value={role}>{role}</option>
+              ))}
+            </select>
+            <button
+              className="button button-primary"
+              disabled={isSavingRole || !selectedTargetRole || selectedTargetRole === roadmapResponse.targetRole}
+              type="submit"
+            >
+              {isSavingRole ? "Saving..." : "Update roadmap"}
+            </button>
+          </div>
+        </form>
+        {roleSaveError && (
+          <p className="student-inline-message student-inline-error" role="alert">{roleSaveError}</p>
+        )}
+        {roleSaveNotice && (
+          <p className="student-inline-message student-inline-success" role="status">{roleSaveNotice}</p>
+        )}
+      </section>
 
       <section className="learning-progress-overview" aria-labelledby="learning-progress-title">
         <div className="learning-progress-overview-heading">
@@ -365,20 +451,29 @@ export default function StudentLearningRoadmapPage() {
         </div>
       </section>
 
-      {roadmap.length > 0 ? (
+      {!roadmapResponse.targetRole ? (
+        <section className="student-feature-empty" aria-label="Choose a target role">
+          <span className="student-empty-mark" aria-hidden="true">+</span>
+          <div>
+            <h2>Choose a target role to build your roadmap</h2>
+            <p>Your recommendations use the role requirements and your saved skills, not available job listings.</p>
+          </div>
+        </section>
+      ) : outstandingRoadmap.length > 0 ? (
         <section className="learning-roadmap-list" aria-labelledby="recommended-skills-title">
           <div className="student-section-heading">
             <div>
-              <p className="eyebrow">Personalized recommendations</p>
+              <p className="eyebrow">Recommended learning sequence</p>
               <h2 id="recommended-skills-title">Skills to develop</h2>
             </div>
           </div>
           <div className="learning-roadmap-grid">
-            {roadmap.map((item, index) => {
+            {outstandingRoadmap.map((item, index) => {
               const key = skillKey(item.skillName);
               return (
                 <RoadmapSkillCard
                   index={index}
+                  stepNumber={index + 1}
                   isSaving={savingSkillKey !== ""}
                   item={item}
                   savingThisSkill={savingSkillKey === key}
@@ -394,11 +489,40 @@ export default function StudentLearningRoadmapPage() {
           </div>
         </section>
       ) : (
-        <section className="student-feature-empty" aria-label="No roadmap skills">
+        <section className="student-feature-empty" aria-label="No outstanding roadmap skills">
           <span className="student-empty-mark" aria-hidden="true">+</span>
           <div>
-            <h2>No recommended skills yet</h2>
-            <p>Your personalized roadmap will appear when skill recommendations are available.</p>
+            <h2>You’re all caught up</h2>
+            <p>All required skills for {roadmapResponse.targetRole} are already mastered or completed.</p>
+          </div>
+        </section>
+      )}
+      {completedRoadmap.length > 0 && (
+        <section className="learning-roadmap-list" aria-labelledby="completed-skills-title">
+          <div className="student-section-heading">
+            <div>
+              <p className="eyebrow">Progress retained</p>
+              <h2 id="completed-skills-title">Completed and mastered skills</h2>
+            </div>
+          </div>
+          <div className="learning-roadmap-grid">
+            {completedRoadmap.map((item, index) => {
+              const key = skillKey(item.skillName);
+              return (
+                <RoadmapSkillCard
+                  index={index + outstandingRoadmap.length}
+                  isSaving={savingSkillKey !== ""}
+                  item={item}
+                  savingThisSkill={savingSkillKey === key}
+                  key={key}
+                  onSave={handleSaveProgress}
+                  onStatusChange={handleStatusChange}
+                  saveError={saveErrors[key]}
+                  savedMessage={savedSkillKey === key ? "Your progress has been saved." : ""}
+                  selectedStatus={selectedStatuses[key] ?? item.progressStatus}
+                />
+              );
+            })}
           </div>
         </section>
       )}

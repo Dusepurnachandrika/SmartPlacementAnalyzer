@@ -3,6 +3,7 @@ package com.smartplacement.student;
 import com.smartplacement.security.JwtPrincipal;
 import com.smartplacement.user.UserRepository;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,18 +15,21 @@ public class StudentLearningProgressService {
     private final StudentLearningProgressRepository progressRepository;
     private final StudentLearningProgressHistoryRepository progressHistoryRepository;
     private final UserRepository userRepository;
+    private final CareerRoleCatalog roleCatalog;
 
     public StudentLearningProgressService(
             StudentSkillRecommendationService recommendationService,
             StudentRepository studentRepository,
             StudentLearningProgressRepository progressRepository,
             StudentLearningProgressHistoryRepository progressHistoryRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            CareerRoleCatalog roleCatalog) {
         this.recommendationService = recommendationService;
         this.studentRepository = studentRepository;
         this.progressRepository = progressRepository;
         this.progressHistoryRepository = progressHistoryRepository;
         this.userRepository = userRepository;
+        this.roleCatalog = roleCatalog;
     }
 
     @Transactional
@@ -43,21 +47,35 @@ public class StudentLearningProgressService {
         }
 
         String normalizedSkillName = SkillNameNormalizer.normalize(request.skillName());
-        StudentSkillRecommendationSnapshot snapshot =
-                recommendationService.getRecommendationSnapshot(principal);
-        SkillRecommendation recommendation = snapshot.recommendations().recommendations().stream()
-                .filter(item -> SkillNameNormalizer.normalize(item.skillName()).equals(normalizedSkillName))
-                .findFirst()
+        StudentLearningProfileSnapshot snapshot =
+                recommendationService.getLearningProfileSnapshot(principal);
+        CareerRoleCatalog.Requirement requirement = roleCatalog
+                .findRequirement(snapshot.targetRole(), request.skillName())
+                .filter(item -> item.names().stream()
+                        .map(SkillNameNormalizer::normalize)
+                        .anyMatch(normalizedSkillName::equals))
                 .orElseThrow(() -> new InvalidLearningProgressException(
-                        "Skill is not currently recommended for this student"
+                        "Skill is not part of the selected career roadmap"
                 ));
+        String canonicalSkillName = requirement.skillName();
+        boolean alreadyMastered = snapshot.skills().stream()
+                .map(skill -> roleCatalog.canonicalSkillName(snapshot.targetRole(), skill))
+                .map(SkillNameNormalizer::normalize)
+                .anyMatch(SkillNameNormalizer.normalize(canonicalSkillName)::equals);
+        if (alreadyMastered) {
+            throw new InvalidLearningProgressException("Skill is already listed in your existing skills");
+        }
 
         Student student = studentRepository.findByIdForUpdate(snapshot.studentId())
                 .orElseThrow(StudentNotFoundException::new);
-        String canonicalSkillName = recommendation.skillName();
         String canonicalNormalizedSkillName = SkillNameNormalizer.normalize(canonicalSkillName);
-        StudentLearningProgress existingProgress = progressRepository
-                .findByStudent_IdAndNormalizedSkillName(student.getId(), canonicalNormalizedSkillName)
+        StudentLearningProgress existingProgress = requirement.names().stream()
+                .map(SkillNameNormalizer::normalize)
+                .distinct()
+                .map(name -> progressRepository.findByStudent_IdAndNormalizedSkillName(student.getId(), name))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .findFirst()
                 .orElse(null);
         LearningProgressStatus fromStatus = existingProgress == null
                 ? null

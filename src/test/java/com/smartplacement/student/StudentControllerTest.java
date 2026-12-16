@@ -90,6 +90,7 @@ class StudentControllerTest {
         student.setBranch("Computer Science");
         student.setGraduationYear(2028);
         student.setCgpa(new BigDecimal("8.25"));
+        student.setTargetRole("Data Analyst");
         JwtPrincipal principal = new JwtPrincipal(8L, "account@example.com", UserRole.STUDENT);
         StudentProfileUpdateRequest request =
                 new StudentProfileUpdateRequest("Profile Name", null, null, null, null);
@@ -104,5 +105,6 @@ class StudentControllerTest {
         assertEquals("Computer Science", readResponse.branch());
         assertEquals(2028, readResponse.graduationYear());
         assertEquals(new BigDecimal("8.25"), updateResponse.cgpa());
+        assertEquals("Data Analyst", readResponse.targetRole());
     }
 }

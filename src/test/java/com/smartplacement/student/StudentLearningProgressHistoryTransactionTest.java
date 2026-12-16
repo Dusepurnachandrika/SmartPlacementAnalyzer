@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
         "spring.jpa.show-sql=false",
         "spring.flyway.enabled=false"
 })
-@Import(StudentLearningProgressService.class)
+@Import({StudentLearningProgressService.class, CareerRoleCatalog.class})
 class StudentLearningProgressHistoryTransactionTest {
 
     @Autowired
@@ -109,20 +109,12 @@ class StudentLearningProgressHistoryTransactionTest {
     }
 
     private void prepareRecommendedPython(JwtPrincipal principal, Student student) {
-        when(recommendationService.getRecommendationSnapshot(principal))
-                .thenReturn(new StudentSkillRecommendationSnapshot(
+        when(recommendationService.getLearningProfileSnapshot(principal))
+                .thenReturn(new StudentLearningProfileSnapshot(
                         student.getId(),
                         student.getFullName(),
-                        new SkillRecommendationResponse(
-                                1,
-                                1,
-                                List.of(new SkillRecommendation(
-                                        "Python",
-                                        1,
-                                        SkillRecommendationPriority.LOW,
-                                        List.of()
-                                ))
-                        )
+                        "Python Developer",
+                        List.of()
                 ));
     }
 

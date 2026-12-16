@@ -27,6 +27,9 @@ public class Student {
     @Column(length = 50)
     private String branch;
 
+    @Column(name = "target_role", length = 50)
+    private String targetRole;
+
     private Integer graduationYear;
 
     @Column(precision = 4, scale = 2)
@@ -101,6 +104,14 @@ public class Student {
 
     public void setBranch(String branch) {
         this.branch = branch;
+    }
+
+    public String getTargetRole() {
+        return targetRole;
+    }
+
+    public void setTargetRole(String targetRole) {
+        this.targetRole = targetRole;
     }
 
     public Integer getGraduationYear() {

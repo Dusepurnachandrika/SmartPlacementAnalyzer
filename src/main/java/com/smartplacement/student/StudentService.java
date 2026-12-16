@@ -61,6 +61,9 @@ public class StudentService {
         if (request.cgpa() != null) {
             student.setCgpa(request.cgpa());
         }
+        if (request.targetRole() != null) {
+            student.setTargetRole(request.targetRole());
+        }
 
         return saveStudent(student);
     }

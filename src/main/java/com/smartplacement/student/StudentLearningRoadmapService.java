@@ -3,8 +3,6 @@ package com.smartplacement.student;
 import com.smartplacement.security.JwtPrincipal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,52 +16,69 @@ public class StudentLearningRoadmapService {
     private static final int GENERIC_ESTIMATED_DURATION_DAYS = 7;
 
     private final StudentSkillRecommendationService recommendationService;
+    private final CareerRoleCatalog roleCatalog;
     private final SkillLearningCatalog learningCatalog;
     private final StudentLearningProgressRepository progressRepository;
 
     public StudentLearningRoadmapService(
             StudentSkillRecommendationService recommendationService,
+            CareerRoleCatalog roleCatalog,
             SkillLearningCatalog learningCatalog,
             StudentLearningProgressRepository progressRepository) {
         this.recommendationService = recommendationService;
+        this.roleCatalog = roleCatalog;
         this.learningCatalog = learningCatalog;
         this.progressRepository = progressRepository;
     }
 
     @Transactional(readOnly = true)
     public StudentLearningRoadmapResponse getRoadmap(JwtPrincipal principal) {
-        StudentSkillRecommendationSnapshot snapshot =
-                recommendationService.getRecommendationSnapshot(principal);
-        List<SkillRecommendation> recommendations = uniqueRecommendations(
-                snapshot.recommendations().recommendations()
-        );
-        Set<String> normalizedSkillNames = recommendations.stream()
-                .map(SkillRecommendation::skillName)
+        StudentLearningProfileSnapshot snapshot =
+                recommendationService.getLearningProfileSnapshot(principal);
+        List<String> availableRoles = roleCatalog.roleNames();
+        CareerRoleCatalog.CareerRole role = roleCatalog.findRole(snapshot.targetRole()).orElse(null);
+        if (role == null) {
+            return response(snapshot, null, availableRoles, List.of());
+        }
+
+        Set<String> masteredSkillNames = snapshot.skills().stream()
+                .map(skill -> roleCatalog.canonicalSkillName(role.name(), skill))
                 .map(SkillNameNormalizer::normalize)
                 .collect(Collectors.toSet());
-        Map<String, LearningProgressStatus> progressBySkill = normalizedSkillNames.isEmpty()
+        List<String> progressSkillNames = role.requirements().stream()
+                .flatMap(requirement -> requirement.names().stream())
+                .map(SkillNameNormalizer::normalize)
+                .distinct()
+                .toList();
+        Map<String, LearningProgressStatus> progressBySkill = progressSkillNames.isEmpty()
                 ? Map.of()
                 : progressRepository.findAllByStudent_IdAndNormalizedSkillNameIn(
                                 snapshot.studentId(),
-                                List.copyOf(normalizedSkillNames)
+                                progressSkillNames
                         ).stream()
                         .collect(Collectors.toMap(
                                 StudentLearningProgress::getNormalizedSkillName,
-                                StudentLearningProgress::getProgressStatus
+                                StudentLearningProgress::getProgressStatus,
+                                StudentLearningRoadmapService::preferProgress
                         ));
-        List<LearningRoadmapItem> roadmap = recommendations.stream()
-                .map(recommendation -> toRoadmapItem(
-                        recommendation,
-                        progressBySkill.getOrDefault(
-                                SkillNameNormalizer.normalize(recommendation.skillName()),
-                                LearningProgressStatus.NOT_STARTED
-                        )
+
+        List<LearningRoadmapItem> roadmap = role.requirements().stream()
+                .map(requirement -> toRoadmapItem(
+                        requirement,
+                        masteredSkillNames.contains(SkillNameNormalizer.normalize(requirement.skillName())),
+                        progressBySkill
                 ))
-                .sorted(Comparator
-                        .comparingInt((LearningRoadmapItem item) -> priorityOrder(item.priority()))
-                        .thenComparing(LearningRoadmapItem::skillName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+        return response(snapshot, role.name(), availableRoles, roadmap);
+    }
+
+    private StudentLearningRoadmapResponse response(
+            StudentLearningProfileSnapshot snapshot,
+            String targetRole,
+            List<String> availableRoles,
+            List<LearningRoadmapItem> roadmap) {
         int totalDuration = roadmap.stream()
+                .filter(item -> item.progressStatus() != LearningProgressStatus.COMPLETED)
                 .mapToInt(LearningRoadmapItem::estimatedDurationDays)
                 .sum();
         int completedSkills = countWithStatus(roadmap, LearningProgressStatus.COMPLETED);
@@ -83,51 +98,57 @@ public class StudentLearningRoadmapService {
                 completedSkills,
                 inProgressSkills,
                 notStartedSkills,
-                progressPercentage
+                progressPercentage,
+                targetRole,
+                availableRoles
         );
-    }
-
-    private List<SkillRecommendation> uniqueRecommendations(List<SkillRecommendation> recommendations) {
-        Map<String, SkillRecommendation> unique = new LinkedHashMap<>();
-        for (SkillRecommendation recommendation : recommendations) {
-            String normalizedName = SkillNameNormalizer.normalize(recommendation.skillName());
-            unique.merge(normalizedName, recommendation, this::preferRecommendation);
-        }
-        return List.copyOf(unique.values());
-    }
-
-    private SkillRecommendation preferRecommendation(
-            SkillRecommendation current,
-            SkillRecommendation candidate) {
-        int demandComparison = Integer.compare(
-                candidate.numberOfOpenJobsRequiringIt(),
-                current.numberOfOpenJobsRequiringIt()
-        );
-        if (demandComparison > 0) {
-            return candidate;
-        }
-        if (demandComparison == 0
-                && String.CASE_INSENSITIVE_ORDER.compare(candidate.skillName(), current.skillName()) < 0) {
-            return candidate;
-        }
-        return current;
     }
 
     private LearningRoadmapItem toRoadmapItem(
-            SkillRecommendation recommendation,
-            LearningProgressStatus progressStatus) {
-        SkillLearningCatalog.Plan plan = learningCatalog.find(recommendation.skillName())
+            CareerRoleCatalog.Requirement requirement,
+            boolean mastered,
+            Map<String, LearningProgressStatus> progressBySkill) {
+        LearningProgressStatus progressStatus = mastered
+                ? LearningProgressStatus.COMPLETED
+                : progressStatus(requirement, progressBySkill);
+        SkillLearningCatalog.Plan plan = learningCatalog.find(requirement.skillName())
                 .orElseGet(this::genericPlan);
         return new LearningRoadmapItem(
-                recommendation.skillName(),
-                recommendation.priority(),
+                requirement.skillName(),
+                requirement.priority(),
                 plan.learningLevel(),
                 plan.estimatedDurationDays(),
                 plan.description(),
                 plan.learningObjectives(),
                 plan.learningResources(),
-                progressStatus
+                progressStatus,
+                mastered
         );
+    }
+
+    private LearningProgressStatus progressStatus(
+            CareerRoleCatalog.Requirement requirement,
+            Map<String, LearningProgressStatus> progressBySkill) {
+        return requirement.names().stream()
+                .map(SkillNameNormalizer::normalize)
+                .map(progressBySkill::get)
+                .filter(status -> status != null)
+                .reduce(StudentLearningRoadmapService::preferProgress)
+                .orElse(LearningProgressStatus.NOT_STARTED);
+    }
+
+    private static LearningProgressStatus preferProgress(
+            LearningProgressStatus current,
+            LearningProgressStatus candidate) {
+        return progressRank(candidate) > progressRank(current) ? candidate : current;
+    }
+
+    private static int progressRank(LearningProgressStatus status) {
+        return switch (status) {
+            case NOT_STARTED -> 0;
+            case IN_PROGRESS -> 1;
+            case COMPLETED -> 2;
+        };
     }
 
     private int countWithStatus(List<LearningRoadmapItem> roadmap, LearningProgressStatus status) {
@@ -147,13 +168,5 @@ public class StudentLearningRoadmapService {
                 ),
                 List.of()
         );
-    }
-
-    private int priorityOrder(SkillRecommendationPriority priority) {
-        return switch (priority) {
-            case HIGH -> 0;
-            case MEDIUM -> 1;
-            case LOW -> 2;
-        };
     }
 }

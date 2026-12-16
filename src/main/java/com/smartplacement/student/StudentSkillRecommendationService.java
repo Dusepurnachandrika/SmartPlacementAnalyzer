@@ -53,6 +53,17 @@ public class StudentSkillRecommendationService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public StudentLearningProfileSnapshot getLearningProfileSnapshot(JwtPrincipal principal) {
+        Student student = requireStudent(principal);
+        return new StudentLearningProfileSnapshot(
+                student.getId(),
+                student.getFullName(),
+                student.getTargetRole(),
+                student.getSkills().stream().map(Skill::getName).toList()
+        );
+    }
+
     private SkillRecommendationResponse buildRecommendations(Student student) {
         Set<String> savedSkills = student.getSkills().stream()
                 .map(Skill::getName)

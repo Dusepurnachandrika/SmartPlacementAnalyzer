@@ -93,6 +93,21 @@ describe("API client authentication and error handling", () => {
     expect(JSON.parse(adapter.mock.calls[1][0].data)).toEqual(profile);
   });
 
+  it("can update only the authenticated student's target role", async () => {
+    installWindow("student-token");
+    const adapter = successAdapter({ targetRole: "Data Analyst" });
+    apiClient.defaults.adapter = adapter;
+
+    await updateMyStudentProfile({ targetRole: "Data Analyst" });
+
+    expect(adapter.mock.calls[0][0]).toMatchObject({
+      method: "put",
+      url: "/api/students/me/profile",
+      headers: { Authorization: "Bearer student-token" },
+    });
+    expect(JSON.parse(adapter.mock.calls[0][0].data)).toEqual({ targetRole: "Data Analyst" });
+  });
+
   it("turns an authenticated 401 into a session-expiration event", async () => {
     const windowStub = installWindow("expired-token");
     const adapter = vi.fn(async (config) => {

@@ -595,7 +595,7 @@ class SecurityConfigTest {
         String studentToken = "Bearer " + tokenFor(UserRole.STUDENT);
         String profileUpdate = """
                 {"fullName":"Updated Student","phone":"5551234567","branch":"Computer Science",
-                 "graduationYear":2028,"cgpa":8.25}
+                 "graduationYear":2028,"cgpa":8.25,"targetRole":"Java Backend Developer"}
                 """;
 
         mockMvc.perform(get("/api/students/me/profile").header("Authorization", studentToken))
@@ -643,6 +643,13 @@ class SecurityConfigTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"phone":"1234567890123456","branch":"This department name is far too long to fit"}
+                                """))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/students/me/profile")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"targetRole":"Unlisted Career"}
                                 """))
                 .andExpect(status().isBadRequest());
     }

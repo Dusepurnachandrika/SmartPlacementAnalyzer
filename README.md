@@ -373,20 +373,20 @@ Authorization: Bearer <jwt-access-token>
 | PUT | `/api/students/{id}` | Yes | STUDENT (own profile), ADMIN | Path: `id`; `StudentRequest` body | Updates the caller's own profile or an ADMIN-selected profile. STUDENT cannot change the profile email; ADMIN retains that capability. |
 | DELETE | `/api/students/{id}` | Yes | ADMIN | Path: `id` | Deletes a student profile when database constraints permit. |
 | GET | `/api/students/me/profile` | Yes | STUDENT | None | Reads the authenticated student's profile, including read-only email. |
-| PUT | `/api/students/me/profile` | Yes | STUDENT | Optional JSON fields: `fullName`, `phone`, `branch`, `graduationYear`, `cgpa` | Updates the authenticated student's editable profile fields. Omitted values are preserved; email, role, account ID, and account link are not writable. |
+| PUT | `/api/students/me/profile` | Yes | STUDENT | Optional JSON fields: `fullName`, `phone`, `branch`, `graduationYear`, `cgpa`, `targetRole` | Updates the authenticated student's editable profile fields. Omitted values are preserved; email, account role, account ID, and account link are not writable. |
 | GET | `/api/students/me/skills` | Yes | STUDENT | None | Gets the authenticated student's saved skills. |
 | PUT | `/api/students/me/skills` | Yes | STUDENT | JSON: `skills` (maximum 50 names) | Replaces the authenticated student's skill list; `[]` clears it. |
 | GET | `/api/students/me/dashboard` | Yes | STUDENT | None | Gets readiness, job-match, application, and missing-skill summaries. |
 | GET | `/api/students/me/skill-recommendations` | Yes | STUDENT | None | Gets missing skills ranked by open-job demand, with example jobs. |
-| GET | `/api/students/me/learning-roadmap` | Yes | STUDENT | None | Gets recommended skills, learning plans, and current progress. |
-| PUT | `/api/students/me/learning-roadmap/progress` | Yes | STUDENT | JSON: `skillName`, `status` | Updates progress for a currently recommended skill. |
+| GET | `/api/students/me/learning-roadmap` | Yes | STUDENT | None | Gets role-based required skills, learning plans, and current progress independently of company job listings. |
+| PUT | `/api/students/me/learning-roadmap/progress` | Yes | STUDENT | JSON: `skillName`, `status` | Updates progress for a skill in the authenticated student's selected role roadmap. |
 | GET | `/api/students/me/placement-analytics` | Yes | STUDENT | Optional: `from`, `to`, `interval` | Gets application counts and trends, shortlisting rate, and learning statistics. |
 | GET | `/api/students/me/application-history` | Yes | STUDENT | Optional: `page`, `size` | Gets a page of the caller's applications and recorded status transitions. |
 | GET | `/api/students/me/learning-progress-history` | Yes | STUDENT | Optional: `page`, `size` | Gets a page of the caller's learning-progress transitions. |
 
 Self-service routes resolve the student profile from the authenticated JWT principal; request bodies do not select a student or actor. Skill names are trimmed, limited to 80 characters, and normalized case-insensitively; duplicate names are coalesced.
 
-Profile updates validate names (maximum 100 characters), phone numbers (maximum 15 characters), departments (maximum 50 characters), graduation years (2020–2040), and CGPA (0–10, up to two decimal places). The email displayed on the dashboard is read-only.
+Profile updates validate names (maximum 100 characters), phone numbers (maximum 15 characters), departments (maximum 50 characters), graduation years (2020–2040), CGPA (0–10, up to two decimal places), and target roles against the supported roadmap catalog. The email displayed on the dashboard is read-only.
 
 Manage skills:
 
@@ -598,35 +598,53 @@ This request uses the registration validation limits: name up to 100 characters,
 
 ### Learning roadmap and progress examples
 
-`GET /api/students/me/learning-roadmap` requires STUDENT and a JWT. It returns recommended skills, priorities, learning levels, estimates, objectives, resources, and progress. Skills without saved progress are represented as `NOT_STARTED`.
+`GET /api/students/me/learning-roadmap` requires STUDENT and a JWT. Students choose a target role through the existing `PUT /api/students/me/profile` endpoint, for example `{"targetRole":"Java Backend Developer"}`. Supported values are `Java Backend Developer`, `Full Stack Developer`, `Python Developer`, `Frontend Developer`, `Data Analyst`, and `Software Engineer`. The roadmap uses the role catalog and the student's saved skills; it does not depend on open company jobs. Skills already in the student's saved skill list are shown as mastered, while stored progress records remain available for the selected role. Estimates total outstanding learning days only.
 
 Representative roadmap response:
 
 ```json
 {
   "studentName": "<student-name>",
-  "totalRecommendedSkills": 1,
-  "totalEstimatedDurationDays": 7,
+  "targetRole": "Java Backend Developer",
+  "availableTargetRoles": [
+    "Java Backend Developer",
+    "Full Stack Developer",
+    "Python Developer",
+    "Frontend Developer",
+    "Data Analyst",
+    "Software Engineer"
+  ],
+  "totalRecommendedSkills": 11,
+  "totalEstimatedDurationDays": 121,
   "roadmap": [
     {
-      "skillName": "Java",
+      "skillName": "Core Java",
       "priority": "HIGH",
       "learningLevel": "BEGINNER",
-      "estimatedDurationDays": 7,
-      "description": "<learning-plan-description>",
-      "learningObjectives": ["<learning-objective>"],
-      "learningResources": [],
-      "progressStatus": "NOT_STARTED"
+      "estimatedDurationDays": 14,
+      "description": "Build a practical Java foundation with language syntax, collections, exceptions, and core APIs.",
+      "learningObjectives": [
+        "Write small programs using classes, collections, and exception handling.",
+        "Use the Java documentation to understand standard library APIs."
+      ],
+      "learningResources": [
+        {"title":"Dev.java: Learn Java","url":"https://dev.java/learn/"},
+        {"title":"Java SE 21 Documentation","url":"https://docs.oracle.com/en/java/javase/21/"}
+      ],
+      "progressStatus": "NOT_STARTED",
+      "mastered": false
     }
   ],
   "completedSkills": 0,
   "inProgressSkills": 0,
-  "notStartedSkills": 1,
+  "notStartedSkills": 11,
   "progressPercentage": 0.00
 }
 ```
 
-Update a currently recommended skill using `PUT /api/students/me/learning-roadmap/progress` (STUDENT, JWT required):
+The example omits the remaining roadmap entries for brevity. With no target role selected, `roadmap` is empty and `availableTargetRoles` can be used to present the role selector.
+
+Update a role-roadmap skill using `PUT /api/students/me/learning-roadmap/progress` (STUDENT, JWT required):
 
 ```json
 {
@@ -813,10 +831,10 @@ Tests use the project's Spring Boot test setup and H2 where an isolated relation
 ## Current limitations and future improvements
 
 - The unpaginated `GET /api/jobs` and `GET /api/applications` routes remain available for compatibility. Use their `/page` alternatives for bounded retrieval on larger datasets.
-- Students can update their name, phone, department, graduation year, and CGPA from the dashboard. The account email remains read-only.
+- Students can update their name, phone, department, graduation year, CGPA, and target career role; the account email remains read-only.
 - Placement readiness and skill recommendations are heuristic, data-dependent signals based on current skills, open jobs, and application records.
 - Application and learning-history coverage starts when history recording was introduced. Earlier status/progress transitions are not available and are not backfilled.
 - Analytics reports current application statuses for submissions in the selected date range; it does not reconstruct historical status as-of each date.
 - The model does not track selected, offer, or hired outcomes. Shortlisting metrics must not be interpreted as placement counts.
-- Skills without a specific learning-catalog plan use a generic roadmap estimate and resources may be empty.
+- Learning-roadmap recommendations are based on the selected career role and saved student skills, not job availability. Learning resources are curated external references and their availability may change.
 - The default CORS origin is intended for local development; production deployments must configure their actual frontend origin and protect environment secrets appropriately.
