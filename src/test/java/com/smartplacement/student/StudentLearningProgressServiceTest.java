@@ -206,8 +206,6 @@ class StudentLearningProgressServiceTest {
                 LearningProgressStatus.IN_PROGRESS
         );
         existing.setId(99L);
-        when(progressRepository.findByStudent_IdAndNormalizedSkillName(101L, "core java"))
-                .thenReturn(Optional.empty());
         when(progressRepository.findByStudent_IdAndNormalizedSkillName(101L, "java"))
                 .thenReturn(Optional.of(existing));
         when(progressRepository.save(existing)).thenReturn(existing);
@@ -218,13 +216,13 @@ class StudentLearningProgressServiceTest {
                 new LearningRoadmapProgressRequest("Core Java", LearningProgressStatus.COMPLETED)
         );
 
-        assertEquals("Core Java", response.skillName());
+        assertEquals("Java", response.skillName());
         assertEquals(99L, existing.getId());
         ArgumentCaptor<StudentLearningProgressHistory> captor =
                 ArgumentCaptor.forClass(StudentLearningProgressHistory.class);
         verify(progressHistoryRepository).save(captor.capture());
-        assertEquals("Core Java", captor.getValue().getSkillName());
-        assertEquals("core java", captor.getValue().getNormalizedSkillName());
+        assertEquals("Java", captor.getValue().getSkillName());
+        assertEquals("java", captor.getValue().getNormalizedSkillName());
         assertEquals(LearningProgressStatus.IN_PROGRESS, captor.getValue().getFromStatus());
         assertEquals(LearningProgressStatus.COMPLETED, captor.getValue().getToStatus());
         verify(progressRepository, times(1)).save(existing);
@@ -363,7 +361,7 @@ class StudentLearningProgressServiceTest {
                 .thenReturn(new StudentLearningProfileSnapshot(
                         101L,
                         "Asha",
-                        "Software Engineer",
+                        "Python Developer",
                         List.of()
                 ));
     }

@@ -598,7 +598,7 @@ This request uses the registration validation limits: name up to 100 characters,
 
 ### Learning roadmap and progress examples
 
-`GET /api/students/me/learning-roadmap` requires STUDENT and a JWT. Students choose a target role through the existing `PUT /api/students/me/profile` endpoint, for example `{"targetRole":"Java Backend Developer"}`. Supported values are `Java Backend Developer`, `Full Stack Developer`, `Python Developer`, `Frontend Developer`, `Data Analyst`, and `Software Engineer`. The roadmap uses the role catalog and the student's saved skills; it does not depend on open company jobs. Skills already in the student's saved skill list are shown as mastered, while stored progress records remain available for the selected role. Estimates total outstanding learning days only.
+`GET /api/students/me/learning-roadmap` requires STUDENT and a JWT. Students choose a target role through the existing `PUT /api/students/me/profile` endpoint, for example `{"targetRole":"Java Backend Developer"}`. Supported values are `Java Backend Developer`, `Python Developer`, `Full Stack Developer`, `Frontend Developer`, `Backend Developer`, `React Developer`, `Android Developer`, `iOS Developer`, `Data Analyst`, `Data Scientist`, `Machine Learning Engineer`, `AI Engineer`, `DevOps Engineer`, `Cloud Engineer`, `Cybersecurity Analyst`, `Software Engineer`, `QA Automation Engineer`, `Database Administrator`, `Data Engineer`, and `.NET Developer`. The roadmap uses the role catalog and the student's saved skills; it does not depend on open company jobs. Skills already in the student's saved skill list are shown as mastered, while stored progress records remain available for the selected role. Estimates total outstanding learning days only.
 
 Representative roadmap response:
 
@@ -608,27 +608,41 @@ Representative roadmap response:
   "targetRole": "Java Backend Developer",
   "availableTargetRoles": [
     "Java Backend Developer",
-    "Full Stack Developer",
     "Python Developer",
+    "Full Stack Developer",
     "Frontend Developer",
+    "Backend Developer",
+    "React Developer",
+    "Android Developer",
+    "iOS Developer",
     "Data Analyst",
-    "Software Engineer"
+    "Data Scientist",
+    "Machine Learning Engineer",
+    "AI Engineer",
+    "DevOps Engineer",
+    "Cloud Engineer",
+    "Cybersecurity Analyst",
+    "Software Engineer",
+    "QA Automation Engineer",
+    "Database Administrator",
+    "Data Engineer",
+    ".NET Developer"
   ],
   "totalRecommendedSkills": 11,
-  "totalEstimatedDurationDays": 121,
+  "totalEstimatedDurationDays": 111,
   "roadmap": [
     {
-      "skillName": "Core Java",
+      "skillName": "Java",
       "priority": "HIGH",
       "learningLevel": "BEGINNER",
       "estimatedDurationDays": 14,
-      "description": "Build a practical Java foundation with language syntax, collections, exceptions, and core APIs.",
+      "description": "Build a foundation in modern Java syntax, object-oriented design, and core APIs.",
       "learningObjectives": [
-        "Write small programs using classes, collections, and exception handling.",
-        "Use the Java documentation to understand standard library APIs."
+        "Use classes, interfaces, collections, and exceptions.",
+        "Write and run a small Java application."
       ],
       "learningResources": [
-        {"title":"Dev.java: Learn Java","url":"https://dev.java/learn/"},
+        {"title":"Java Learning","url":"https://dev.java/learn/"},
         {"title":"Java SE 21 Documentation","url":"https://docs.oracle.com/en/java/javase/21/"}
       ],
       "progressStatus": "NOT_STARTED",

@@ -12,17 +12,26 @@ export const WORK_MODE_FILTERS = [
 ];
 
 export const COMMON_JOB_ROLES = [
-  "Software Developer",
-  "Software Engineer",
-  "Java Developer",
   "Java Backend Developer",
   "Python Developer",
   "Full Stack Developer",
   "Frontend Developer",
+  "Backend Developer",
+  "React Developer",
+  "Android Developer",
+  "iOS Developer",
   "Data Analyst",
-  "QA Engineer",
+  "Data Scientist",
+  "Machine Learning Engineer",
+  "AI Engineer",
   "DevOps Engineer",
-  "UI/UX Designer",
+  "Cloud Engineer",
+  "Cybersecurity Analyst",
+  "Software Engineer",
+  "QA Automation Engineer",
+  "Database Administrator",
+  "Data Engineer",
+  ".NET Developer",
 ];
 
 const EXPERIENCE_LABELS = Object.fromEntries(
@@ -53,19 +62,19 @@ export function getSuggestedJobRoles(skills) {
     suggestions.push("Python Developer");
   }
   if (has("java")) {
-    suggestions.push("Java Developer");
+    suggestions.push("Java Backend Developer");
   }
   if (has("python")) {
     suggestions.push("Python Developer");
   }
   if (has("react")) {
-    suggestions.push("Frontend Developer");
+    suggestions.push("React Developer");
   }
   if (has("sql")) {
     suggestions.push("Data Analyst");
   }
 
-  return [...new Set(suggestions.length > 0 ? suggestions : ["Software Developer"])];
+  return [...new Set(suggestions.length > 0 ? suggestions : ["Software Engineer"])];
 }
 
 export function validateJobFinderCriteria(criteria) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildExternalJobSearches,
+  COMMON_JOB_ROLES,
   getSuggestedJobRoles,
   validateJobFinderCriteria,
 } from "./jobFinder.js";
@@ -91,7 +92,33 @@ describe("external job finder search links", () => {
     expect(getSuggestedJobRoles(["Java", "Spring Boot"])[0]).toBe("Java Backend Developer");
     expect(getSuggestedJobRoles(["Python", "SQL"])[0]).toBe("Python Developer");
     expect(getSuggestedJobRoles(["React", "Java"])[0]).toBe("Full Stack Developer");
-    expect(getSuggestedJobRoles([])).toEqual(["Software Developer"]);
+    expect(getSuggestedJobRoles([])).toEqual(["Software Engineer"]);
+  });
+
+  it("offers the same 20 supported career roles as the roadmap", () => {
+    expect(COMMON_JOB_ROLES).toHaveLength(20);
+    expect(COMMON_JOB_ROLES).toEqual([
+      "Java Backend Developer",
+      "Python Developer",
+      "Full Stack Developer",
+      "Frontend Developer",
+      "Backend Developer",
+      "React Developer",
+      "Android Developer",
+      "iOS Developer",
+      "Data Analyst",
+      "Data Scientist",
+      "Machine Learning Engineer",
+      "AI Engineer",
+      "DevOps Engineer",
+      "Cloud Engineer",
+      "Cybersecurity Analyst",
+      "Software Engineer",
+      "QA Automation Engineer",
+      "Database Administrator",
+      "Data Engineer",
+      ".NET Developer",
+    ]);
   });
 
   it.each([

@@ -31,8 +31,11 @@ public record StudentProfileUpdateRequest(
         @Digits(integer = 2, fraction = 2)
         BigDecimal cgpa,
 
-        @Pattern(regexp = "Java Backend Developer|Full Stack Developer|Python Developer|"
-                + "Frontend Developer|Data Analyst|Software Engineer")
+        @Pattern(regexp = "Java Backend Developer|Python Developer|Full Stack Developer|Frontend Developer|"
+                + "Backend Developer|React Developer|Android Developer|iOS Developer|Data Analyst|"
+                + "Data Scientist|Machine Learning Engineer|AI Engineer|DevOps Engineer|Cloud Engineer|"
+                + "Cybersecurity Analyst|Software Engineer|QA Automation Engineer|Database Administrator|"
+                + "Data Engineer|\\.NET Developer")
         String targetRole
 ) {
     public StudentProfileUpdateRequest(
