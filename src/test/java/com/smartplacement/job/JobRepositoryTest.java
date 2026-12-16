@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.smartplacement.company.Company;
+import com.smartplacement.company.CompanyCategory;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.List;
@@ -119,6 +120,42 @@ class JobRepositoryTest {
 
         assertEquals(1, jobRepository.countByJobType(JobType.INTERNSHIP));
         assertEquals(3, jobRepository.countByJobType(JobType.FULL_TIME));
+    }
+
+    @Test
+    void discoveryFiltersOpportunityCategoryWorkModeExperienceRoleSkillsAndLocation() {
+        company.setCompanyCategory(CompanyCategory.PRODUCT_BASED);
+        Job javaJob = jobRepository.findByCompany_Id(company.getId()).stream()
+                .filter(job -> job.getTitle().equals("Java Engineer"))
+                .findFirst()
+                .orElseThrow();
+        javaJob.setWorkMode(WorkMode.REMOTE);
+        javaJob.setExperienceRequirement(ExperienceRequirement.FRESHER);
+        javaJob.setOpportunityType(OpportunityType.JOB);
+        javaJob.setRequiredSkills("Java, Spring Boot");
+
+        otherCompany.setCompanyCategory(CompanyCategory.SERVICE_BASED);
+        Job internship = jobRepository.findByCompany_Id(otherCompany.getId()).getFirst();
+        internship.setOpportunityType(OpportunityType.INTERNSHIP);
+        internship.setWorkMode(WorkMode.HYBRID);
+        internship.setRequiredSkills("Figma, UX");
+
+        assertEquals(
+                List.of("Java Engineer"),
+                jobRepository.searchOpportunities(
+                                JobStatus.OPEN, null, null, OpportunityType.JOB, CompanyCategory.PRODUCT_BASED,
+                                WorkMode.REMOTE, ExperienceRequirement.FRESHER, "Java", "Spring Boot", "Remote")
+                        .stream()
+                        .map(Job::getTitle)
+                        .toList());
+        assertEquals(
+                List.of("Product Designer"),
+                jobRepository.searchOpportunities(
+                                JobStatus.OPEN, null, null, OpportunityType.INTERNSHIP, CompanyCategory.SERVICE_BASED,
+                                WorkMode.HYBRID, null, "Product", "UX", null)
+                        .stream()
+                        .map(Job::getTitle)
+                        .toList());
     }
 
     @Test

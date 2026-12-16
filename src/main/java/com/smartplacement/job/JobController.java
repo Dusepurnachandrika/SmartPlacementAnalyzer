@@ -1,5 +1,6 @@
 package com.smartplacement.job;
 
+import com.smartplacement.company.CompanyCategory;
 import com.smartplacement.security.JwtPrincipal;
 import com.smartplacement.common.response.PageResponse;
 import jakarta.validation.Valid;
@@ -36,8 +37,21 @@ public class JobController {
             @RequestParam(required = false) JobStatus status,
             @RequestParam(required = false) @Positive Long companyId,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) OpportunityType opportunityType,
+            @RequestParam(required = false) CompanyCategory companyCategory,
+            @RequestParam(required = false) WorkMode workMode,
+            @RequestParam(required = false) ExperienceRequirement experienceRequirement,
+            @RequestParam(required = false) String targetRole,
+            @RequestParam(required = false) String skills,
+            @RequestParam(required = false) String location,
             @AuthenticationPrincipal JwtPrincipal principal) {
-        return jobService.searchJobs(status, companyId, keyword, principal).stream()
+        List<Job> jobs = hasDiscoveryFilters(
+                opportunityType, companyCategory, workMode, experienceRequirement, targetRole, skills, location)
+                ? jobService.searchJobs(
+                        status, companyId, keyword, opportunityType, companyCategory, workMode,
+                        experienceRequirement, targetRole, skills, location, principal)
+                : jobService.searchJobs(status, companyId, keyword, principal);
+        return jobs.stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -47,10 +61,22 @@ public class JobController {
             @RequestParam(required = false) JobStatus status,
             @RequestParam(required = false) @Positive Long companyId,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) OpportunityType opportunityType,
+            @RequestParam(required = false) CompanyCategory companyCategory,
+            @RequestParam(required = false) WorkMode workMode,
+            @RequestParam(required = false) ExperienceRequirement experienceRequirement,
+            @RequestParam(required = false) String targetRole,
+            @RequestParam(required = false) String skills,
+            @RequestParam(required = false) String location,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal JwtPrincipal principal) {
-        Page<Job> jobs = jobService.searchJobsPage(status, companyId, keyword, page, size, principal);
+        Page<Job> jobs = hasDiscoveryFilters(
+                opportunityType, companyCategory, workMode, experienceRequirement, targetRole, skills, location)
+                ? jobService.searchJobsPage(
+                        status, companyId, keyword, opportunityType, companyCategory, workMode,
+                        experienceRequirement, targetRole, skills, location, page, size, principal)
+                : jobService.searchJobsPage(status, companyId, keyword, page, size, principal);
         return PageResponse.of(jobs, jobs.getContent().stream().map(this::toResponse).toList());
     }
 
@@ -97,6 +123,7 @@ public class JobController {
                 job.getId(),
                 job.getTitle(),
                 job.getCompany().getId(),
+                job.getCompany().getCompanyName(),
                 job.getDescription(),
                 job.getLocation(),
                 job.getJobType(),
@@ -106,7 +133,32 @@ public class JobController {
                 job.getSalaryMax(),
                 job.getApplicationDeadline(),
                 job.getStatus(),
-                job.getCreatedAt()
+                job.getCreatedAt(),
+                job.getOpportunityType(),
+                job.getCompanyCategory(),
+                job.getWorkMode(),
+                job.getExperienceRequirement(),
+                job.getInternshipDuration(),
+                job.getStipendAmount(),
+                job.getStipendCurrency(),
+                job.getEligibility()
         );
+    }
+
+    private boolean hasDiscoveryFilters(
+            OpportunityType opportunityType,
+            CompanyCategory companyCategory,
+            WorkMode workMode,
+            ExperienceRequirement experienceRequirement,
+            String targetRole,
+            String skills,
+            String location) {
+        return opportunityType != null
+                || companyCategory != null
+                || workMode != null
+                || experienceRequirement != null
+                || targetRole != null
+                || skills != null
+                || location != null;
     }
 }

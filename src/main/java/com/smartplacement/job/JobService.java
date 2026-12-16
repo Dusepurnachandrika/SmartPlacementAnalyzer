@@ -1,6 +1,7 @@
 package com.smartplacement.job;
 
 import com.smartplacement.company.Company;
+import com.smartplacement.company.CompanyCategory;
 import com.smartplacement.company.CompanyRepository;
 import com.smartplacement.company.CompanyService;
 import com.smartplacement.common.response.InvalidPageRequestException;
@@ -72,12 +73,39 @@ public class JobService {
             Long companyId,
             String keyword,
             JwtPrincipal principal) {
+        return searchJobs(status, companyId, keyword, null, null, null, null, null, null, null, principal);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Job> searchJobs(
+            JobStatus status,
+            Long companyId,
+            String keyword,
+            OpportunityType opportunityType,
+            CompanyCategory companyCategory,
+            WorkMode workMode,
+            ExperienceRequirement experienceRequirement,
+            String targetRole,
+            String skills,
+            String location,
+            JwtPrincipal principal) {
         requireJobReader(principal);
         Long effectiveCompanyId = principal.role() == UserRole.COMPANY
                 ? requireAssignedCompany(principal).getId()
                 : companyId;
         String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
-        return jobRepository.searchJobs(status, effectiveCompanyId, normalizedKeyword);
+        return jobRepository.searchOpportunities(
+                status,
+                effectiveCompanyId,
+                normalizedKeyword,
+                opportunityType,
+                companyCategory,
+                workMode,
+                experienceRequirement,
+                normalize(targetRole),
+                normalize(skills),
+                normalize(location)
+        );
     }
 
     @Transactional(readOnly = true)
@@ -88,13 +116,45 @@ public class JobService {
             int pageNumber,
             int pageSize,
             JwtPrincipal principal) {
+        return searchJobsPage(
+                status, companyId, keyword, null, null, null, null, null, null, null,
+                pageNumber, pageSize, principal);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Job> searchJobsPage(
+            JobStatus status,
+            Long companyId,
+            String keyword,
+            OpportunityType opportunityType,
+            CompanyCategory companyCategory,
+            WorkMode workMode,
+            ExperienceRequirement experienceRequirement,
+            String targetRole,
+            String skills,
+            String location,
+            int pageNumber,
+            int pageSize,
+            JwtPrincipal principal) {
         requireJobReader(principal);
         Pageable pageable = boundedPageRequest(pageNumber, pageSize);
         Long effectiveCompanyId = principal.role() == UserRole.COMPANY
                 ? requireAssignedCompany(principal).getId()
                 : companyId;
         String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
-        return jobRepository.searchJobs(status, effectiveCompanyId, normalizedKeyword, pageable);
+        return jobRepository.searchOpportunities(
+                status,
+                effectiveCompanyId,
+                normalizedKeyword,
+                opportunityType,
+                companyCategory,
+                workMode,
+                experienceRequirement,
+                normalize(targetRole),
+                normalize(skills),
+                normalize(location),
+                pageable
+        );
     }
 
     private Pageable boundedPageRequest(int pageNumber, int pageSize) {
@@ -160,5 +220,18 @@ public class JobService {
         job.setSalaryMax(request.salaryMax());
         job.setApplicationDeadline(request.applicationDeadline());
         job.setStatus(request.status());
+        job.setOpportunityType(request.opportunityType() == null
+                ? (request.jobType() == JobType.INTERNSHIP ? OpportunityType.INTERNSHIP : OpportunityType.JOB)
+                : request.opportunityType());
+        job.setWorkMode(request.workMode());
+        job.setExperienceRequirement(request.experienceRequirement());
+        job.setInternshipDuration(request.internshipDuration());
+        job.setStipendAmount(request.stipendAmount());
+        job.setStipendCurrency(request.stipendCurrency());
+        job.setEligibility(request.eligibility());
+    }
+
+    private String normalize(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

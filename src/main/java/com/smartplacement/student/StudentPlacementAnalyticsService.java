@@ -214,13 +214,21 @@ public class StudentPlacementAnalyticsService {
                 .toList();
         return new StudentApplicationHistoryEntry(
                 application.getId(),
-                application.getJob().getId(),
-                application.getJob().getTitle(),
-                application.getJob().getCompany().getId(),
-                application.getJob().getCompany().getCompanyName(),
+                application.getJob() == null ? null : application.getJob().getId(),
+                application.getJob() == null
+                        ? application.getExternalJobTitle()
+                        : application.getJob().getTitle(),
+                application.getJob() == null ? null : application.getJob().getCompany().getId(),
+                application.getJob() == null
+                        ? application.getExternalCompanyName()
+                        : application.getJob().getCompany().getCompanyName(),
                 application.getStatus(),
                 application.getAppliedAt(),
                 application.getUpdatedAt(),
+                application.getSource(),
+                application.getApplicationUrl(),
+                application.getFollowUpDate(),
+                application.getNotes(),
                 transitions
         );
     }

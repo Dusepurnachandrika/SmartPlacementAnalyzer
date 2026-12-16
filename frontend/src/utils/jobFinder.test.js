@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildExternalJobSearches,
   COMMON_JOB_ROLES,
+  EXPERIENCE_FILTERS,
   getSuggestedJobRoles,
+  toExperienceRequirement,
   validateJobFinderCriteria,
 } from "./jobFinder.js";
 
@@ -22,12 +24,24 @@ describe("external job finder search links", () => {
       "linkedin",
       "indeed",
       "foundit",
+      "glassdoor",
+      "internshala",
+      "wellfound",
+      "cutshort",
+      "timesjobs",
+      "shine",
     ]);
     expect(searches.map(({ url }) => new URL(url).hostname)).toEqual([
       "www.naukri.com",
       "www.linkedin.com",
       "in.indeed.com",
       "www.foundit.in",
+      "www.glassdoor.co.in",
+      "internshala.com",
+      "wellfound.com",
+      "cutshort.io",
+      "www.timesjobs.com",
+      "www.shine.com",
     ]);
 
     for (const { url } of searches) {
@@ -50,12 +64,24 @@ describe("external job finder search links", () => {
           ? "q"
           : id === "foundit"
             ? "query"
-            : "keyword";
+            : ["glassdoor", "shine"].includes(id)
+              ? id === "glassdoor" ? "sc.keyword" : "q"
+              : ["internshala", "wellfound"].includes(id)
+                ? id === "internshala" ? "search" : "query"
+                : ["cutshort", "timesjobs"].includes(id)
+                  ? id === "cutshort" ? "search" : "txtKeywords"
+                  : "keyword";
       const locationParameter = id === "indeed"
         ? "l"
         : id === "foundit"
           ? "locations"
-          : "location";
+            : id === "glassdoor"
+              ? "locKeyword"
+              : id === "timesjobs"
+                ? "txtLocation"
+                : id === "shine"
+                  ? "loc"
+                  : "location";
 
       expect(parsedUrl.searchParams.get(roleParameter)).toBe("Java & Spring Boot Fresher");
       expect(parsedUrl.searchParams.get(locationParameter)).toBe("Bengaluru & Pune");
@@ -63,9 +89,8 @@ describe("external job finder search links", () => {
   });
 
   it.each([
-    ["0-1", "0–1 years"],
-    ["1-2", "1–2 years"],
-    ["internship", "Internship"],
+    ["fresher", "Fresher"],
+    ["experienced", "Experience required"],
   ])("includes the %s experience filter in every platform search", (experience, label) => {
     const searches = buildExternalJobSearches({ ...criteria, experience });
     const searchText = searches.map(({ url }) => {
@@ -73,7 +98,31 @@ describe("external job finder search links", () => {
       return [...parsedUrl.searchParams.values()].join(" ");
     }).join(" ");
 
-    expect(searchText).toContain(label);
+    expect(searchText.toLowerCase()).toContain(label.toLowerCase());
+  });
+
+  it("only exposes experience options supported by backend filtering", () => {
+    expect(EXPERIENCE_FILTERS.map(({ value }) => value)).toEqual([
+      "any",
+      "fresher",
+      "experienced",
+    ]);
+    expect(toExperienceRequirement("any")).toBeUndefined();
+    expect(toExperienceRequirement("fresher")).toBe("FRESHER");
+    expect(toExperienceRequirement("experienced")).toBe("EXPERIENCED");
+    expect(() => toExperienceRequirement("0-1")).toThrow("experience filter");
+    expect(() => toExperienceRequirement("1-2")).toThrow("experience filter");
+  });
+
+  it("uses the opportunity-type filter for internships", () => {
+    const searches = buildExternalJobSearches({
+      ...criteria,
+      opportunityType: "INTERNSHIP",
+    });
+
+    expect(searches.every(({ url }) =>
+      [...new URL(url).searchParams.values()].join(" ").toLowerCase().includes("internship")
+    )).toBe(true);
   });
 
   it("adds remote and on-site filters without adding a mode for Any", () => {
@@ -86,6 +135,29 @@ describe("external job finder search links", () => {
     expect(new URL(onSiteSearches[1].url).searchParams.get("f_WT")).toBe("1");
     expect(new URL(onSiteSearches[2].url).searchParams.get("q")).toContain("On-site");
     expect(new URL(anySearches[1].url).searchParams.has("f_WT")).toBe(false);
+  });
+
+  it("includes internship, skills, hybrid mode, and company-type criteria in every search", () => {
+    const searches = buildExternalJobSearches({
+      ...criteria,
+      opportunityType: "INTERNSHIP",
+      companyCategory: "PRODUCT_BASED",
+      skills: "Java, Spring Boot",
+      workMode: "hybrid",
+    });
+
+    expect(searches).toHaveLength(10);
+    for (const { id, url } of searches) {
+      const parsed = new URL(url);
+      const searchTerm = [...parsed.searchParams.values()].join(" ").toLowerCase();
+      expect(searchTerm).toContain("internship");
+      expect(searchTerm).toContain("java, spring boot");
+      expect(searchTerm).toContain("product-based company");
+      if (id === "linkedin") {
+        expect(parsed.searchParams.get("f_WT")).toBe("3");
+        expect(parsed.searchParams.get("f_E")).toBe("1");
+      }
+    }
   });
 
   it("suggests roles from the student's existing skills", () => {
@@ -128,7 +200,9 @@ describe("external job finder search links", () => {
     [{ ...criteria, location: "x".repeat(81) }, "80 characters"],
     [{ ...criteria, role: "Java\nDeveloper" }, "invalid characters"],
     [{ ...criteria, experience: "senior" }, "experience filter"],
-    [{ ...criteria, workMode: "hybrid" }, "work mode"],
+    [{ ...criteria, workMode: "satellite" }, "work mode"],
+    [{ ...criteria, companyCategory: "UNVERIFIED" }, "company type"],
+    [{ ...criteria, skills: "x".repeat(201) }, "200 characters"],
   ])("rejects empty or invalid criteria %#", (invalidCriteria, message) => {
     expect(validateJobFinderCriteria(invalidCriteria)).toContain(message);
     expect(() => buildExternalJobSearches(invalidCriteria)).toThrow(message);

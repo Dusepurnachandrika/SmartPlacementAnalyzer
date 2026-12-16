@@ -9,6 +9,7 @@ public record CompanyResponse(
         String website,
         String location,
         String description,
+        CompanyCategory companyCategory,
         Instant createdAt
 ) {
 }

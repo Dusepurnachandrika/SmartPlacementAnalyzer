@@ -68,7 +68,7 @@ export default function CompanyApplicationsPage() {
   }, [page, loadAttempt]);
 
   async function handleReview(application, status) {
-    if (application.status !== "PENDING" || updatingId !== null) {
+    if (!["PENDING", "APPLIED"].includes(application.status) || updatingId !== null) {
       return;
     }
 
@@ -175,7 +175,7 @@ export default function CompanyApplicationsPage() {
                     >
                       View details
                     </Link>
-                    {application.status === "PENDING" && (
+                    {["PENDING", "APPLIED"].includes(application.status) && (
                       <>
                         <button
                           className="button button-primary"

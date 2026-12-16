@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   buildExternalJobSearches,
+  COMPANY_CATEGORY_FILTERS,
   COMMON_JOB_ROLES,
   EXPERIENCE_FILTERS,
   getSuggestedJobRoles,
+  OPPORTUNITY_FILTERS,
+  toExperienceRequirement,
   validateJobFinderCriteria,
   WORK_MODE_FILTERS,
 } from "../utils/jobFinder.js";
-import { getStudentSkills } from "../api/apiClient.js";
+import { getJobsPage, getStudentSkills } from "../api/apiClient.js";
 
 const DEFAULT_LOCATION = "India";
 const DEFAULT_ROLE = COMMON_JOB_ROLES[0];
@@ -19,9 +23,15 @@ export default function StudentJobFinderPage() {
   const [location, setLocation] = useState(DEFAULT_LOCATION);
   const [experience, setExperience] = useState("fresher");
   const [workMode, setWorkMode] = useState("any");
+  const [opportunityType, setOpportunityType] = useState("any");
+  const [companyCategory, setCompanyCategory] = useState("any");
+  const [skills, setSkills] = useState("");
   const [skillLoadMessage, setSkillLoadMessage] = useState("");
   const [validationMessage, setValidationMessage] = useState("");
   const [searchedCriteria, setSearchedCriteria] = useState(null);
+  const [internalJobs, setInternalJobs] = useState([]);
+  const [internalJobsError, setInternalJobsError] = useState("");
+  const [isSearchingInternal, setIsSearchingInternal] = useState(false);
   const roleWasEdited = useRef(false);
 
   useEffect(() => {
@@ -74,9 +84,17 @@ export default function StudentJobFinderPage() {
     clearSearchResults();
   }
 
-  function handleSearch(event) {
+  async function handleSearch(event) {
     event.preventDefault();
-    const criteria = { role: searchKeywords, location, experience, workMode };
+    const criteria = {
+      role: searchKeywords,
+      location,
+      experience,
+      workMode,
+      opportunityType,
+      companyCategory,
+      skills,
+    };
     const error = validateJobFinderCriteria(criteria);
     if (error) {
       setValidationMessage(error);
@@ -85,11 +103,38 @@ export default function StudentJobFinderPage() {
     }
 
     setValidationMessage("");
-    setSearchedCriteria({
+    const normalizedCriteria = {
       ...criteria,
       role: criteria.role.trim(),
       location: criteria.location.trim(),
-    });
+      skills: criteria.skills.trim(),
+    };
+    setSearchedCriteria(normalizedCriteria);
+    setInternalJobs([]);
+    setInternalJobsError("");
+    setIsSearchingInternal(true);
+    try {
+      const response = await getJobsPage(0, 20, {
+        status: "OPEN",
+        opportunityType: opportunityType === "any"
+          ? undefined
+          : opportunityType,
+        companyCategory: companyCategory === "any" ? undefined : companyCategory,
+        workMode: workMode === "any" ? undefined : workMode.toUpperCase(),
+        experienceRequirement: toExperienceRequirement(experience),
+        targetRole: normalizedCriteria.role,
+        skills: normalizedCriteria.skills || undefined,
+        location: normalizedCriteria.location,
+      });
+      if (!Array.isArray(response?.content)) {
+        throw new Error("The server returned an invalid internal opportunity list.");
+      }
+      setInternalJobs(response.content);
+    } catch (requestError) {
+      setInternalJobsError(requestError.message || "Unable to load SmartPlacement opportunities.");
+    } finally {
+      setIsSearchingInternal(false);
+    }
   }
 
   return (
@@ -182,6 +227,53 @@ export default function StudentJobFinderPage() {
             </div>
 
             <div className="job-finder-field">
+              <label htmlFor="job-finder-opportunity-type">Opportunity type</label>
+              <select
+                id="job-finder-opportunity-type"
+                onChange={(event) => {
+                  setOpportunityType(event.target.value);
+                  clearSearchResults();
+                }}
+                value={opportunityType}
+              >
+                {OPPORTUNITY_FILTERS.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="job-finder-field">
+              <label htmlFor="job-finder-company-category">Company type</label>
+              <select
+                id="job-finder-company-category"
+                onChange={(event) => {
+                  setCompanyCategory(event.target.value);
+                  clearSearchResults();
+                }}
+                value={companyCategory}
+              >
+                {COMPANY_CATEGORY_FILTERS.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="job-finder-field">
+              <label htmlFor="job-finder-skills">Skills</label>
+              <input
+                autoComplete="off"
+                id="job-finder-skills"
+                maxLength={200}
+                onChange={(event) => {
+                  setSkills(event.target.value);
+                  clearSearchResults();
+                }}
+                placeholder="e.g. Java, Spring Boot"
+                value={skills}
+              />
+            </div>
+
+            <div className="job-finder-field">
               <label htmlFor="job-finder-work-mode">Work mode</label>
               <select
                 id="job-finder-work-mode"
@@ -205,10 +297,10 @@ export default function StudentJobFinderPage() {
           )}
 
           <div className="job-finder-submit-row">
-            <button className="button button-primary job-finder-search-button" type="submit">
-              Search external jobs
+            <button className="button button-primary job-finder-search-button" disabled={isSearchingInternal} type="submit">
+              {isSearchingInternal ? "Searching..." : "Search opportunities"}
             </button>
-            <span>Searches open on the selected platform; listings and applications stay there.</span>
+            <span>External searches open on their platforms. SmartPlacement listings are shown separately.</span>
           </div>
         </form>
       </section>
@@ -222,6 +314,15 @@ export default function StudentJobFinderPage() {
             </div>
             <dl className="job-finder-criteria-list">
               <div><dt>Location</dt><dd>{searchedCriteria.location}</dd></div>
+              <div><dt>Skills</dt><dd>{searchedCriteria.skills || "Any"}</dd></div>
+              <div>
+                <dt>Opportunity</dt>
+                <dd>{OPPORTUNITY_FILTERS.find(({ value }) => value === searchedCriteria.opportunityType)?.label}</dd>
+              </div>
+              <div>
+                <dt>Company type</dt>
+                <dd>{COMPANY_CATEGORY_FILTERS.find(({ value }) => value === searchedCriteria.companyCategory)?.label}</dd>
+              </div>
               <div>
                 <dt>Experience</dt>
                 <dd>{EXPERIENCE_FILTERS.find(({ value }) => value === searchedCriteria.experience)?.label}</dd>
@@ -232,6 +333,46 @@ export default function StudentJobFinderPage() {
               </div>
             </dl>
           </div>
+
+          <section className="student-feature-panel" aria-labelledby="internal-opportunities-title">
+            <div className="student-feature-panel-heading">
+              <div>
+                <p className="eyebrow">Internal listings</p>
+                <h2 id="internal-opportunities-title">SmartPlacement jobs and internships</h2>
+              </div>
+              <span className="student-panel-count">{internalJobs.length} found</span>
+            </div>
+            {isSearchingInternal ? (
+              <p role="status">Searching internal listings...</p>
+            ) : internalJobsError ? (
+              <p className="student-inline-message student-inline-error" role="alert">{internalJobsError}</p>
+            ) : internalJobs.length === 0 ? (
+              <p className="student-section-empty">No internal listings match these filters. External platform links are below.</p>
+            ) : (
+              <div className="student-job-listing-grid">
+                {internalJobs.map((job) => (
+                  <article className="student-job-listing-card" key={job.id}>
+                    <div className="student-job-listing-heading">
+                      <div>
+                        <p className="eyebrow">{job.opportunityType || job.jobType}</p>
+                        <h3>{job.title}</h3>
+                        <p>{job.companyName || `Company #${job.companyId}`} · {job.location}</p>
+                      </div>
+                    </div>
+                    <p className="student-job-listing-description">{job.description}</p>
+                    <p className="student-muted-caption">
+                      {(job.companyCategory || "UNKNOWN").replaceAll("_", " ")}
+                      {job.workMode ? ` · ${job.workMode.replaceAll("_", " ")}` : ""}
+                      {job.requiredSkills ? ` · Skills: ${job.requiredSkills}` : ""}
+                    </p>
+                    <Link className="button button-secondary" to={`/student/jobs/${job.id}`}>
+                      View and apply
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
 
           <div className="job-finder-platform-grid">
             {externalSearches.map((platform) => (
@@ -259,15 +400,15 @@ export default function StudentJobFinderPage() {
                     rel="noopener noreferrer"
                     target="_blank"
                   >
-                    Apply on {platform.name}
+                    Open {platform.name} search
                   </a>
                 </div>
               </article>
             ))}
           </div>
           <p className="job-finder-disclaimer">
-            Smart Placement does not scrape or verify external listings. Availability and applications
-            are managed by each job platform.
+            SmartPlacement does not scrape or fabricate external listings. Availability and platform
+            filters are controlled by each provider; company type is included as a search keyword when supported.
           </p>
         </section>
       )}

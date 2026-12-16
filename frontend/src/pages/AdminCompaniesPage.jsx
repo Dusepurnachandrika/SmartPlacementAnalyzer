@@ -12,6 +12,7 @@ const EMPTY_FORM = {
   website: "",
   location: "",
   description: "",
+  companyCategory: "UNKNOWN",
 };
 
 function toFormValues(company) {
@@ -21,6 +22,7 @@ function toFormValues(company) {
     website: company.website ?? "",
     location: company.location ?? "",
     description: company.description ?? "",
+    companyCategory: company.companyCategory ?? "UNKNOWN",
   };
 }
 
@@ -113,6 +115,7 @@ export default function AdminCompaniesPage() {
       website: website || null,
       location: form.location.trim() || null,
       description: form.description.trim() || null,
+      companyCategory: form.companyCategory,
     };
 
     setIsSaving(true);
@@ -197,6 +200,14 @@ export default function AdminCompaniesPage() {
               Location
               <input maxLength={150} name="location" onChange={updateField} value={form.location} />
             </label>
+            <label>
+              Company category
+              <select name="companyCategory" onChange={updateField} value={form.companyCategory}>
+                <option value="UNKNOWN">Unknown / unverified</option>
+                <option value="PRODUCT_BASED">Product-based</option>
+                <option value="SERVICE_BASED">Service-based</option>
+              </select>
+            </label>
             <label className="company-job-form-wide">
               Description
               <textarea maxLength={2000} name="description" onChange={updateField} rows={4} value={form.description} />
@@ -248,7 +259,7 @@ export default function AdminCompaniesPage() {
                   <div>
                     <p className="eyebrow">Company #{company.id}</p>
                     <h3>{company.companyName}</h3>
-                    <p>{company.industry}</p>
+                    <p>{company.industry} · {(company.companyCategory || "UNKNOWN").replaceAll("_", " ")}</p>
                   </div>
                 </div>
                 <dl className="company-applicant-details admin-record-details">

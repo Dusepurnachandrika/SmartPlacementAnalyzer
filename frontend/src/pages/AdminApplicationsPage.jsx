@@ -61,7 +61,7 @@ export default function AdminApplicationsPage() {
   }, [page, attempt]);
 
   async function handleReview(application, status) {
-    if (application.status !== "PENDING" || updatingId !== null) return;
+    if (!["PENDING", "APPLIED"].includes(application.status) || updatingId !== null) return;
     setUpdatingId(application.applicationId);
     setReviewErrors((current) => ({ ...current, [application.applicationId]: "" }));
     setSuccessId(null);
@@ -99,8 +99,8 @@ export default function AdminApplicationsPage() {
       </header>
 
       <p className="student-inline-message admin-info-message" role="note">
-        Only PENDING applications can be changed to SHORTLISTED or REJECTED. SHORTLISTED is a review
-        status, not a placement or selection outcome.
+        PENDING or APPLIED applications can be changed to SHORTLISTED or REJECTED. SHORTLISTED is a
+        review status, not a placement or selection outcome.
       </p>
 
       <section className="student-feature-panel" aria-labelledby="admin-applications-title">
@@ -152,7 +152,7 @@ export default function AdminApplicationsPage() {
                     <div><dt>Applied</dt><dd>{formatDateTime(application.appliedAt)}</dd></div>
                     <div><dt>Last updated</dt><dd>{formatDateTime(application.updatedAt)}</dd></div>
                   </dl>
-                  {application.status === "PENDING" && (
+                  {["PENDING", "APPLIED"].includes(application.status) && (
                     <div className="company-applicant-actions">
                       <button
                         className="button button-primary"

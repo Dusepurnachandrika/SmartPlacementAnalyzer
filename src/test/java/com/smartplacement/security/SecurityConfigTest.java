@@ -1001,7 +1001,7 @@ class SecurityConfigTest {
                         .header("Authorization", "Bearer " + tokenFor(UserRole.STUDENT))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"SHORTLISTED\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
         for (UserRole role : List.of(UserRole.COMPANY, UserRole.ADMIN)) {
             mockMvc.perform(patch("/api/applications/1/status")
                             .header("Authorization", "Bearer " + tokenFor(role))
@@ -1135,6 +1135,11 @@ class SecurityConfigTest {
                 4L,
                 "Acme",
                 ApplicationStatus.PENDING,
+                null,
+                null,
+                com.smartplacement.jobapplication.ApplicationSource.INTERNAL,
+                null,
+                null,
                 null,
                 null
         );

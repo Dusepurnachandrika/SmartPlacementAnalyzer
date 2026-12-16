@@ -87,6 +87,7 @@ public class CompanyService {
         company.setWebsite(request.website());
         company.setLocation(request.location());
         company.setDescription(request.description());
+        company.setCompanyCategory(request.companyCategory());
     }
 
     private boolean isOwnerUniqueConstraintViolation(Throwable exception) {

@@ -4,11 +4,35 @@ import PageNavigation from "../components/PageNavigation.jsx";
 import {
   getApplicationsPage,
   getStudentApplicationHistory,
+  trackExternalApplication,
+  updateApplicationDetails,
+  updateApplicationStatus,
   withdrawApplication,
 } from "../api/apiClient.js";
 
 const APPLICATION_PAGE_SIZE = 10;
 const HISTORY_PAGE_SIZE = 20;
+const TRACKER_STATUSES = [
+  "APPLIED",
+  "ASSESSMENT",
+  "INTERVIEW",
+  "SHORTLISTED",
+  "REJECTED",
+  "OFFER",
+];
+const EXTERNAL_SOURCES = [
+  ["NAUKRI", "Naukri"],
+  ["LINKEDIN", "LinkedIn Jobs"],
+  ["INDEED", "Indeed"],
+  ["FOUNDIT", "Foundit"],
+  ["GLASSDOOR", "Glassdoor"],
+  ["INTERNSHALA", "Internshala"],
+  ["WELLFOUND", "Wellfound"],
+  ["CUTSHORT", "Cutshort"],
+  ["TIMESJOBS", "TimesJobs"],
+  ["SHINE", "Shine"],
+  ["OTHER", "Other"],
+];
 
 function formatDateTime(value) {
   if (!value) {
@@ -54,6 +78,22 @@ export default function StudentApplicationsPage() {
   const [withdrawingId, setWithdrawingId] = useState(null);
   const [withdrawErrors, setWithdrawErrors] = useState({});
   const [withdrawnId, setWithdrawnId] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [externalForm, setExternalForm] = useState({
+    companyName: "",
+    jobTitle: "",
+    source: "LINKEDIN",
+    applicationUrl: "",
+    appliedDate: new Date().toISOString().slice(0, 10),
+    notes: "",
+    followUpDate: "",
+  });
+  const [trackingError, setTrackingError] = useState("");
+  const [isTracking, setIsTracking] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
+  const [savingDetailsId, setSavingDetailsId] = useState(null);
+  const [trackerActionErrors, setTrackerActionErrors] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,6 +102,8 @@ export default function StudentApplicationsPage() {
 
     getApplicationsPage(applicationsPageNumber, APPLICATION_PAGE_SIZE, {
       signal: controller.signal,
+      status: statusFilter || undefined,
+      source: sourceFilter || undefined,
     })
       .then((response) => {
         if (!validPageResponse(response)) {
@@ -85,7 +127,7 @@ export default function StudentApplicationsPage() {
       });
 
     return () => controller.abort();
-  }, [applicationsPageNumber, applicationsAttempt]);
+  }, [applicationsPageNumber, applicationsAttempt, statusFilter, sourceFilter]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -119,7 +161,7 @@ export default function StudentApplicationsPage() {
   }, [historyPageNumber, historyAttempt]);
 
   async function handleWithdraw(application) {
-    if (application.status !== "PENDING" || withdrawingId !== null) {
+    if (!["PENDING", "APPLIED"].includes(application.status) || withdrawingId !== null) {
       return;
     }
 
@@ -151,6 +193,92 @@ export default function StudentApplicationsPage() {
     }
   }
 
+  async function handleTrackExternal(event) {
+    event.preventDefault();
+    setTrackingError("");
+    setIsTracking(true);
+    try {
+      await trackExternalApplication({
+        ...externalForm,
+        companyName: externalForm.companyName.trim(),
+        jobTitle: externalForm.jobTitle.trim(),
+        applicationUrl: externalForm.applicationUrl.trim(),
+        appliedDate: externalForm.appliedDate || null,
+        notes: externalForm.notes.trim() || null,
+        followUpDate: externalForm.followUpDate || null,
+      });
+      setExternalForm({
+        companyName: "",
+        jobTitle: "",
+        source: "LINKEDIN",
+        applicationUrl: "",
+        appliedDate: new Date().toISOString().slice(0, 10),
+        notes: "",
+        followUpDate: "",
+      });
+      setApplicationsPageNumber(0);
+      setApplicationsAttempt((current) => current + 1);
+      setHistoryPageNumber(0);
+      setHistoryAttempt((current) => current + 1);
+    } catch (error) {
+      setTrackingError(error.message || "Unable to add this external application.");
+    } finally {
+      setIsTracking(false);
+    }
+  }
+
+  async function handleStatusChange(application, status) {
+    setUpdatingStatusId(application.applicationId);
+    setTrackerActionErrors((current) => ({ ...current, [application.applicationId]: "" }));
+    try {
+      const response = await updateApplicationStatus(application.applicationId, status);
+      setApplicationsPage((current) => current && ({
+        ...current,
+        content: current.content.map((item) =>
+          item.applicationId === application.applicationId ? response : item
+        ),
+      }));
+      setApplicationsAttempt((current) => current + 1);
+      setHistoryPageNumber(0);
+      setHistoryAttempt((current) => current + 1);
+    } catch (error) {
+      setTrackerActionErrors((current) => ({
+        ...current,
+        [application.applicationId]: error.message || "Unable to update application status.",
+      }));
+      setApplicationsAttempt((current) => current + 1);
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  }
+
+  async function handleDetailsSave(event, application) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    setSavingDetailsId(application.applicationId);
+    setTrackerActionErrors((current) => ({ ...current, [application.applicationId]: "" }));
+    try {
+      const response = await updateApplicationDetails(application.applicationId, {
+        notes: String(formData.get("notes") || "").trim() || null,
+        followUpDate: String(formData.get("followUpDate") || "") || null,
+      });
+      setApplicationsPage((current) => current && ({
+        ...current,
+        content: current.content.map((item) =>
+          item.applicationId === application.applicationId ? response : item
+        ),
+      }));
+      setHistoryAttempt((current) => current + 1);
+    } catch (error) {
+      setTrackerActionErrors((current) => ({
+        ...current,
+        [application.applicationId]: error.message || "Unable to save application notes.",
+      }));
+    } finally {
+      setSavingDetailsId(null);
+    }
+  }
+
   return (
     <div className="student-feature-page">
       <header className="student-feature-heading">
@@ -164,11 +292,78 @@ export default function StudentApplicationsPage() {
         )}
       </header>
 
+      <section className="student-feature-panel application-tracker-form" aria-labelledby="external-tracker-title">
+        <div className="student-feature-panel-heading">
+          <div>
+            <p className="eyebrow">External applications</p>
+            <h2 id="external-tracker-title">Track an application you submitted elsewhere</h2>
+          </div>
+        </div>
+        <p>Apply on the original platform first, then save the listing here. Never enter an external account password.</p>
+        {trackingError && <p className="student-inline-message student-inline-error" role="alert">{trackingError}</p>}
+        <form className="company-job-form" onSubmit={handleTrackExternal}>
+          <label>
+            Company
+            <input maxLength={150} onChange={(event) => setExternalForm((form) => ({ ...form, companyName: event.target.value }))} required value={externalForm.companyName} />
+          </label>
+          <label>
+            Job or internship title
+            <input maxLength={200} onChange={(event) => setExternalForm((form) => ({ ...form, jobTitle: event.target.value }))} required value={externalForm.jobTitle} />
+          </label>
+          <label>
+            Platform
+            <select onChange={(event) => setExternalForm((form) => ({ ...form, source: event.target.value }))} value={externalForm.source}>
+              {EXTERNAL_SOURCES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label>
+            Listing URL
+            <input maxLength={2048} pattern="https://.*" placeholder="https://..." required type="url" onChange={(event) => setExternalForm((form) => ({ ...form, applicationUrl: event.target.value }))} value={externalForm.applicationUrl} />
+          </label>
+          <label>
+            Application date
+            <input onChange={(event) => setExternalForm((form) => ({ ...form, appliedDate: event.target.value }))} required type="date" value={externalForm.appliedDate} />
+          </label>
+          <label>
+            Follow-up date
+            <input onChange={(event) => setExternalForm((form) => ({ ...form, followUpDate: event.target.value }))} type="date" value={externalForm.followUpDate} />
+          </label>
+          <label className="company-job-form-wide">
+            Notes
+            <textarea maxLength={5000} onChange={(event) => setExternalForm((form) => ({ ...form, notes: event.target.value }))} rows={3} value={externalForm.notes} />
+          </label>
+          <div className="company-job-form-actions company-job-form-wide">
+            <button className="button button-primary" disabled={isTracking} type="submit">
+              {isTracking ? "Saving..." : "Add to my applications"}
+            </button>
+          </div>
+        </form>
+      </section>
+
       <section className="student-feature-panel application-list-panel" aria-labelledby="applications-title">
         <div className="student-feature-panel-heading">
           <div>
             <p className="eyebrow">Your submissions</p>
             <h2 id="applications-title">Applications</h2>
+          </div>
+          <div className="job-finder-fields application-tracker-filters">
+            <label className="job-finder-field">
+              Status
+              <select onChange={(event) => { setApplicationsPageNumber(0); setStatusFilter(event.target.value); }} value={statusFilter}>
+                <option value="">All statuses</option>
+                {TRACKER_STATUSES.map((status) => <option key={status} value={status}>{formatStatus(status)}</option>)}
+                <option value="PENDING">Pending (legacy)</option>
+                <option value="WITHDRAWN">Withdrawn</option>
+              </select>
+            </label>
+            <label className="job-finder-field">
+              Source
+              <select onChange={(event) => { setApplicationsPageNumber(0); setSourceFilter(event.target.value); }} value={sourceFilter}>
+                <option value="">All sources</option>
+                <option value="INTERNAL">SmartPlacement</option>
+                {EXTERNAL_SOURCES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
           </div>
         </div>
         {isLoadingApplications ? (
@@ -192,7 +387,7 @@ export default function StudentApplicationsPage() {
             <span className="student-empty-mark" aria-hidden="true">+</span>
             <div>
               <h3>No applications yet</h3>
-              <p>Applications you submit for jobs will appear here.</p>
+              <p>Internal applications and external applications you track will appear here.</p>
               <Link className="button button-secondary" to="/student/jobs">Browse jobs</Link>
             </div>
           </div>
@@ -205,6 +400,10 @@ export default function StudentApplicationsPage() {
                     <div>
                       <p className="eyebrow">{application.companyName || `Company #${application.companyId}`}</p>
                       <h3>{application.jobTitle || `Job #${application.jobId}`}</h3>
+                      <p className="student-muted-caption">
+                        {application.source === "INTERNAL" ? "SmartPlacement" : formatStatus(application.source)}
+                        {application.opportunityType ? ` · ${formatStatus(application.opportunityType)}` : ""}
+                      </p>
                     </div>
                     <span className={`student-application-status student-application-status-${application.status?.toLowerCase()}`}>
                       {formatStatus(application.status)}
@@ -219,7 +418,40 @@ export default function StudentApplicationsPage() {
                       <dt>Last updated</dt>
                       <dd>{formatDateTime(application.updatedAt)}</dd>
                     </div>
+                    <div>
+                      <dt>Follow-up</dt>
+                      <dd>{application.followUpDate || "Not set"}</dd>
+                    </div>
                   </dl>
+                  {application.applicationUrl && (
+                    <p><a href={application.applicationUrl} rel="noopener noreferrer" target="_blank">Open original listing</a></p>
+                  )}
+                  <label className="application-status-control">
+                    Update status
+                    <select
+                      disabled={updatingStatusId === application.applicationId}
+                      onChange={(event) => handleStatusChange(application, event.target.value)}
+                      value={TRACKER_STATUSES.includes(application.status) ? application.status : ""}
+                    >
+                      {!TRACKER_STATUSES.includes(application.status) && (
+                        <option disabled value="">{formatStatus(application.status)}</option>
+                      )}
+                      {TRACKER_STATUSES.map((status) => <option key={status} value={status}>{formatStatus(status)}</option>)}
+                    </select>
+                  </label>
+                  <form className="application-tracker-details" onSubmit={(event) => handleDetailsSave(event, application)}>
+                    <label>
+                      Notes
+                      <textarea defaultValue={application.notes || ""} maxLength={5000} name="notes" rows={2} />
+                    </label>
+                    <label>
+                      Follow-up date
+                      <input defaultValue={application.followUpDate || ""} name="followUpDate" type="date" />
+                    </label>
+                    <button className="button button-quiet" disabled={savingDetailsId === application.applicationId} type="submit">
+                      {savingDetailsId === application.applicationId ? "Saving..." : "Save notes"}
+                    </button>
+                  </form>
                   <div className="student-application-actions">
                     <Link
                       className="button button-secondary"
@@ -227,7 +459,7 @@ export default function StudentApplicationsPage() {
                     >
                       View application
                     </Link>
-                    {application.status === "PENDING" && (
+                    {["PENDING", "APPLIED"].includes(application.status) && (
                       <button
                         className="button button-quiet application-withdraw-button"
                         disabled={withdrawingId !== null}
@@ -241,6 +473,11 @@ export default function StudentApplicationsPage() {
                   {withdrawErrors[application.applicationId] && (
                     <p className="student-inline-message student-inline-error" role="alert">
                       {withdrawErrors[application.applicationId]}
+                    </p>
+                  )}
+                  {trackerActionErrors[application.applicationId] && (
+                    <p className="student-inline-message student-inline-error" role="alert">
+                      {trackerActionErrors[application.applicationId]}
                     </p>
                   )}
                   {withdrawnId === application.applicationId && (
@@ -301,7 +538,10 @@ export default function StudentApplicationsPage() {
                   <div className="student-history-application-heading">
                     <div>
                       <h3>{entry.jobTitle || `Job #${entry.jobId}`}</h3>
-                      <p>{entry.companyName || `Company #${entry.companyId}`}</p>
+                      <p>{entry.companyName || (entry.companyId ? `Company #${entry.companyId}` : "External opportunity")}</p>
+                      {entry.source !== "INTERNAL" && entry.applicationUrl && (
+                        <a href={entry.applicationUrl} rel="noopener noreferrer" target="_blank">Original listing</a>
+                      )}
                     </div>
                     <span className={`student-application-status student-application-status-${entry.currentStatus?.toLowerCase()}`}>
                       {formatStatus(entry.currentStatus)}

@@ -45,6 +45,18 @@ class CompanyServiceTest {
         assertEquals("Acme", saved.getCompanyName());
         assertEquals("Technology", companyCaptor.getValue().getIndustry());
         assertEquals("https://acme.example", companyCaptor.getValue().getWebsite());
+        assertEquals(CompanyCategory.UNKNOWN, companyCaptor.getValue().getCompanyCategory());
+    }
+
+    @Test
+    void acceptsExplicitCompanyClassificationWithoutInferringOne() {
+        when(companyRepository.save(any(Company.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Company saved = companyService.createCompany(new CompanyRequest(
+                "Product Company", "Technology", null, null, null, CompanyCategory.PRODUCT_BASED));
+
+        assertEquals(CompanyCategory.PRODUCT_BASED, saved.getCompanyCategory());
     }
 
     @Test

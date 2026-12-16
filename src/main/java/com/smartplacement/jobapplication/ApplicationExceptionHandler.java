@@ -31,6 +31,11 @@ public class ApplicationExceptionHandler {
         return problem(HttpStatus.CONFLICT, exception.getMessage());
     }
 
+    @ExceptionHandler(InvalidApplicationRequestException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidApplication(InvalidApplicationRequestException exception) {
+        return problem(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
     @ExceptionHandler(InvalidPageRequestException.class)
     public ResponseEntity<ProblemDetail> handleInvalidPage(InvalidPageRequestException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.getMessage());

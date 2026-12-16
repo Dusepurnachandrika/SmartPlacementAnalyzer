@@ -2,7 +2,9 @@ package com.smartplacement.company;
 
 import com.smartplacement.user.User;
 import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
@@ -45,6 +47,10 @@ public class Company {
     @Size(max = 2000)
     @Column(length = 2000)
     private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "company_category", nullable = false, length = 20)
+    private CompanyCategory companyCategory = CompanyCategory.UNKNOWN;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(
@@ -113,6 +119,14 @@ public class Company {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public CompanyCategory getCompanyCategory() {
+        return companyCategory;
+    }
+
+    public void setCompanyCategory(CompanyCategory companyCategory) {
+        this.companyCategory = companyCategory == null ? CompanyCategory.UNKNOWN : companyCategory;
     }
 
     public Instant getCreatedAt() {

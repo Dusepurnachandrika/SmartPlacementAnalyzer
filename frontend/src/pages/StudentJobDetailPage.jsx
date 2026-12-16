@@ -177,7 +177,7 @@ export default function StudentJobDetailPage() {
       <Link className="student-back-link" to="/student/jobs">&larr; Back to jobs</Link>
       <header className="student-feature-heading">
         <div>
-          <p className="eyebrow">{job.jobType?.replaceAll("_", " ") || "Opportunity"}</p>
+          <p className="eyebrow">{job.opportunityType || job.jobType?.replaceAll("_", " ") || "Opportunity"}</p>
           <h1>{job.title}</h1>
           <p>
             {company?.companyName ?? `Company #${job.companyId}`}
@@ -241,6 +241,34 @@ export default function StudentJobDetailPage() {
               <dt>Job type</dt>
               <dd>{job.jobType?.replaceAll("_", " ") || "Not provided"}</dd>
             </div>
+            <div>
+              <dt>Work mode</dt>
+              <dd>{job.workMode?.replaceAll("_", " ") || "Not specified"}</dd>
+            </div>
+            <div>
+              <dt>Experience</dt>
+              <dd>{job.experienceRequirement?.replaceAll("_", " ") || "Any experience"}</dd>
+            </div>
+            {job.opportunityType === "INTERNSHIP" && (
+              <>
+                <div>
+                  <dt>Internship duration</dt>
+                  <dd>{job.internshipDuration || "Not provided"}</dd>
+                </div>
+                <div>
+                  <dt>Stipend</dt>
+                  <dd>
+                    {job.stipendAmount == null
+                      ? "Not provided"
+                      : `${job.stipendAmount} ${job.stipendCurrency || ""}`.trim()}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Eligibility</dt>
+                  <dd>{job.eligibility || "Not provided"}</dd>
+                </div>
+              </>
+            )}
           </dl>
           {(salaryMin || salaryMax) && (
             <p className="student-muted-caption">
@@ -254,6 +282,9 @@ export default function StudentJobDetailPage() {
             <p className="eyebrow">Company</p>
             <h2 id="company-detail-title">{company?.companyName ?? `Company #${job.companyId}`}</h2>
             {company?.industry && <p className="student-company-industry">{company.industry}</p>}
+            <p className="student-company-industry">
+              Company type: {(company?.companyCategory || job.companyCategory || "UNKNOWN").replaceAll("_", " ")}
+            </p>
             {company?.description && <p className="student-company-description">{company.description}</p>}
           </div>
           {company?.location && (

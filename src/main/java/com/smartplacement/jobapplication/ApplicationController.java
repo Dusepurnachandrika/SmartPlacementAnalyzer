@@ -36,6 +36,14 @@ public class ApplicationController {
         return applicationService.apply(principal, request);
     }
 
+    @PostMapping("/external")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApplicationResponse trackExternal(
+            @Valid @RequestBody ExternalApplicationRequest request,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        return applicationService.trackExternal(principal, request);
+    }
+
     @GetMapping
     public List<ApplicationResponse> getAll(@AuthenticationPrincipal JwtPrincipal principal) {
         return applicationService.getAll(principal);
@@ -45,8 +53,12 @@ public class ApplicationController {
     public PageResponse<ApplicationResponse> getPage(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) ApplicationStatus status,
+            @RequestParam(required = false) ApplicationSource source,
             @AuthenticationPrincipal JwtPrincipal principal) {
-        Page<ApplicationResponse> applications = applicationService.getPage(principal, page, size);
+        Page<ApplicationResponse> applications = status == null && source == null
+                ? applicationService.getPage(principal, page, size)
+                : applicationService.getPage(principal, page, size, status, source);
         return PageResponse.of(applications, applications.getContent());
     }
 
@@ -70,5 +82,13 @@ public class ApplicationController {
             @PathVariable @Positive Long id,
             @AuthenticationPrincipal JwtPrincipal principal) {
         return applicationService.withdraw(id, principal);
+    }
+
+    @PatchMapping("/{id}/details")
+    public ApplicationResponse updateDetails(
+            @PathVariable @Positive Long id,
+            @Valid @RequestBody ApplicationDetailsRequest request,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        return applicationService.updateDetails(id, request, principal);
     }
 }

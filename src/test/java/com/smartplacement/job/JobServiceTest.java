@@ -76,6 +76,42 @@ class JobServiceTest {
     }
 
     @Test
+    void internshipCreationPersistsOnlySuppliedVerifiedDetails() {
+        when(companyRepository.findByUser_Id(4L)).thenReturn(Optional.of(company(2L)));
+        when(jobRepository.save(any(Job.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        JobRequest request = new JobRequest(
+                "Data Analyst Intern",
+                null,
+                "Analyze datasets",
+                "Remote",
+                JobType.INTERNSHIP,
+                null,
+                "SQL, Python",
+                null,
+                null,
+                LocalDate.now().plusDays(7),
+                JobStatus.OPEN,
+                OpportunityType.INTERNSHIP,
+                WorkMode.REMOTE,
+                ExperienceRequirement.FRESHER,
+                "3 months",
+                new BigDecimal("12000.00"),
+                "INR",
+                "Students currently pursuing a degree"
+        );
+
+        Job saved = jobService.createJob(request, companyPrincipal(4L));
+
+        assertEquals(OpportunityType.INTERNSHIP, saved.getOpportunityType());
+        assertEquals(WorkMode.REMOTE, saved.getWorkMode());
+        assertEquals(ExperienceRequirement.FRESHER, saved.getExperienceRequirement());
+        assertEquals("3 months", saved.getInternshipDuration());
+        assertEquals(new BigDecimal("12000.00"), saved.getStipendAmount());
+        assertEquals("INR", saved.getStipendCurrency());
+        assertEquals("Students currently pursuing a degree", saved.getEligibility());
+    }
+
+    @Test
     void adminCreationStillRequiresCompanyId() {
         assertThrows(
                 InvalidJobRequestException.class,
@@ -97,28 +133,36 @@ class JobServiceTest {
         Company assignedCompany = company(2L);
         List<Job> ownJobs = List.of(job(2L, assignedCompany));
         when(companyRepository.findByUser_Id(4L)).thenReturn(Optional.of(assignedCompany));
-        when(jobRepository.searchJobs(JobStatus.OPEN, 2L, "Java")).thenReturn(ownJobs);
+        when(jobRepository.searchOpportunities(
+                JobStatus.OPEN, 2L, "Java", null, null, null, null, null, null, null))
+                .thenReturn(ownJobs);
 
         assertEquals(
                 ownJobs,
                 jobService.searchJobs(JobStatus.OPEN, 99L, " Java ", companyPrincipal(4L)));
 
-        verify(jobRepository).searchJobs(JobStatus.OPEN, 2L, "Java");
+        verify(jobRepository).searchOpportunities(
+                JobStatus.OPEN, 2L, "Java", null, null, null, null, null, null, null);
     }
 
     @Test
     void adminSearchRetainsCallerCompanyFilter() {
-        when(jobRepository.searchJobs(JobStatus.OPEN, 1L, null)).thenReturn(List.of());
+        when(jobRepository.searchOpportunities(
+                JobStatus.OPEN, 1L, null, null, null, null, null, null, null, null))
+                .thenReturn(List.of());
 
         jobService.searchJobs(JobStatus.OPEN, 1L, null, adminPrincipal());
 
-        verify(jobRepository).searchJobs(JobStatus.OPEN, 1L, null);
+        verify(jobRepository).searchOpportunities(
+                JobStatus.OPEN, 1L, null, null, null, null, null, null, null, null);
     }
 
     @Test
     void studentSearchRetainsExistingBehavior() {
         List<Job> jobs = List.of(job(2L, company(1L)));
-        when(jobRepository.searchJobs(null, null, null)).thenReturn(jobs);
+        when(jobRepository.searchOpportunities(
+                null, null, null, null, null, null, null, null, null, null))
+                .thenReturn(jobs);
 
         assertEquals(jobs, jobService.searchJobs(null, null, null, studentPrincipal()));
         verify(companyRepository, never()).findByUser_Id(any());

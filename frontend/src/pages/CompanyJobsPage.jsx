@@ -21,6 +21,12 @@ const EMPTY_JOB = {
   salaryMax: "",
   applicationDeadline: "",
   status: "OPEN",
+  workMode: "",
+  experienceRequirement: "ANY",
+  internshipDuration: "",
+  stipendAmount: "",
+  stipendCurrency: "",
+  eligibility: "",
 };
 
 function formatDate(value) {
@@ -53,6 +59,12 @@ function toFormValues(job) {
     salaryMax: job.salaryMax ?? "",
     applicationDeadline: job.applicationDeadline ?? "",
     status: job.status ?? "OPEN",
+    workMode: job.workMode ?? "",
+    experienceRequirement: job.experienceRequirement ?? "ANY",
+    internshipDuration: job.internshipDuration ?? "",
+    stipendAmount: job.stipendAmount ?? "",
+    stipendCurrency: job.stipendCurrency ?? "",
+    eligibility: job.eligibility ?? "",
   };
 }
 
@@ -187,6 +199,13 @@ export default function CompanyJobsPage() {
       salaryMax: decimalOrNull(form.salaryMax),
       applicationDeadline: form.applicationDeadline,
       status: form.status,
+      opportunityType: form.jobType === "INTERNSHIP" ? "INTERNSHIP" : "JOB",
+      workMode: form.workMode || null,
+      experienceRequirement: form.experienceRequirement,
+      internshipDuration: form.internshipDuration.trim() || null,
+      stipendAmount: decimalOrNull(form.stipendAmount),
+      stipendCurrency: form.stipendCurrency.trim().toUpperCase() || null,
+      eligibility: form.eligibility.trim() || null,
     };
 
     setIsSaving(true);
@@ -303,6 +322,27 @@ export default function CompanyJobsPage() {
               </select>
             </label>
             <label>
+              Work mode
+              <select name="workMode" onChange={updateField} value={form.workMode}>
+                <option value="">Not specified</option>
+                <option value="REMOTE">Remote</option>
+                <option value="HYBRID">Hybrid</option>
+                <option value="ONSITE">On-site</option>
+              </select>
+            </label>
+            <label>
+              Experience
+              <select
+                name="experienceRequirement"
+                onChange={updateField}
+                value={form.experienceRequirement}
+              >
+                <option value="ANY">Any experience</option>
+                <option value="FRESHER">Fresher</option>
+                <option value="EXPERIENCED">Experience required</option>
+              </select>
+            </label>
+            <label>
               Status
               <select name="status" onChange={updateField} required value={form.status}>
                 <option value="OPEN">Open</option>
@@ -356,6 +396,52 @@ export default function CompanyJobsPage() {
                 value={form.salaryMax}
               />
             </label>
+            {form.jobType === "INTERNSHIP" && (
+              <>
+                <label>
+                  Internship duration
+                  <input
+                    maxLength={100}
+                    name="internshipDuration"
+                    onChange={updateField}
+                    placeholder="e.g. 3 months"
+                    value={form.internshipDuration}
+                  />
+                </label>
+                <label>
+                  Stipend amount
+                  <input
+                    max="9999999999.99"
+                    min="0"
+                    name="stipendAmount"
+                    onChange={updateField}
+                    step="0.01"
+                    type="number"
+                    value={form.stipendAmount}
+                  />
+                </label>
+                <label>
+                  Stipend currency
+                  <input
+                    maxLength={3}
+                    name="stipendCurrency"
+                    onChange={updateField}
+                    placeholder="INR"
+                    value={form.stipendCurrency}
+                  />
+                </label>
+                <label className="company-job-form-wide">
+                  Eligibility
+                  <textarea
+                    maxLength={3000}
+                    name="eligibility"
+                    onChange={updateField}
+                    rows={2}
+                    value={form.eligibility}
+                  />
+                </label>
+              </>
+            )}
             <label className="company-job-form-wide">
               Required skills
               <textarea

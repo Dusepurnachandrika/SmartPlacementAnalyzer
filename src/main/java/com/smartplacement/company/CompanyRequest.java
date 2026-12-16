@@ -21,6 +21,16 @@ public record CompanyRequest(
         String location,
 
         @Size(max = 2000)
-        String description
+        String description,
+
+        CompanyCategory companyCategory
 ) {
+    public CompanyRequest(
+            String companyName,
+            String industry,
+            String website,
+            String location,
+            String description) {
+        this(companyName, industry, website, location, description, CompanyCategory.UNKNOWN);
+    }
 }

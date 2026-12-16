@@ -59,7 +59,7 @@ export default function CompanyApplicationDetailPage() {
   }, [applicationId, loadAttempt]);
 
   async function handleReview(status) {
-    if (!application || application.status !== "PENDING" || updatingStatus) {
+    if (!application || !["PENDING", "APPLIED"].includes(application.status) || updatingStatus) {
       return;
     }
 
@@ -164,7 +164,7 @@ export default function CompanyApplicationDetailPage() {
           </div>
         </dl>
 
-        {application.status === "PENDING" && (
+        {["PENDING", "APPLIED"].includes(application.status) && (
           <div className="company-review-actions">
             <button
               className="button button-primary"

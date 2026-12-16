@@ -73,6 +73,9 @@ public class StudentDashboardService {
         for (Application application : applications) {
             statusCounts.compute(application.getStatus(), (status, count) -> count + 1);
             Job job = application.getJob();
+            if (job == null) {
+                continue;
+            }
             appliedJobIds.add(job.getId());
 
             JobSkillMatchResponse match = jobSkillMatchService.calculate(job, savedSkills);
@@ -114,7 +117,10 @@ public class StudentDashboardService {
                 Math.toIntExact(jobRepository.countByJobType(JobType.INTERNSHIP)),
                 Math.toIntExact(jobRepository.countByJobType(JobType.FULL_TIME)),
                 applications.size(),
-                statusCounts.get(ApplicationStatus.PENDING),
+                statusCounts.get(ApplicationStatus.PENDING)
+                        + statusCounts.get(ApplicationStatus.APPLIED)
+                        + statusCounts.get(ApplicationStatus.ASSESSMENT)
+                        + statusCounts.get(ApplicationStatus.INTERVIEW),
                 statusCounts.get(ApplicationStatus.SHORTLISTED),
                 statusCounts.get(ApplicationStatus.REJECTED),
                 statusCounts.get(ApplicationStatus.WITHDRAWN),

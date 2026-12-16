@@ -2,8 +2,14 @@ import { AxiosError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiClient,
+  applyForJob,
+  getApplicationsPage,
+  getJobsPage,
   getMyStudentProfile,
   loginRequest,
+  trackExternalApplication,
+  updateApplicationDetails,
+  updateApplicationStatus,
   updateMyStudentProfile,
 } from "./apiClient.js";
 
@@ -106,6 +112,71 @@ describe("API client authentication and error handling", () => {
       headers: { Authorization: "Bearer student-token" },
     });
     expect(JSON.parse(adapter.mock.calls[0][0].data)).toEqual({ targetRole: "Data Analyst" });
+  });
+
+  it("passes discovery filters to the authenticated internal job search", async () => {
+    installWindow("student-token");
+    const adapter = successAdapter({ content: [] });
+    apiClient.defaults.adapter = adapter;
+
+    await getJobsPage(0, 20, {
+      status: "OPEN",
+      opportunityType: "INTERNSHIP",
+      companyCategory: "PRODUCT_BASED",
+      workMode: "REMOTE",
+      experienceRequirement: "FRESHER",
+      targetRole: "Python Developer",
+      skills: "Python, SQL",
+      location: "Pune",
+    });
+
+    expect(adapter.mock.calls[0][0].params).toEqual({
+      page: 0,
+      size: 20,
+      status: "OPEN",
+      opportunityType: "INTERNSHIP",
+      companyCategory: "PRODUCT_BASED",
+      workMode: "REMOTE",
+      experienceRequirement: "FRESHER",
+      targetRole: "Python Developer",
+      skills: "Python, SQL",
+      location: "Pune",
+    });
+  });
+
+  it("creates and updates only the authenticated student's application tracker records", async () => {
+    installWindow("student-token");
+    const adapter = successAdapter({ applicationId: 7, status: "APPLIED" });
+    apiClient.defaults.adapter = adapter;
+    const externalApplication = {
+      companyName: "Example",
+      jobTitle: "Engineer",
+      source: "LINKEDIN",
+      applicationUrl: "https://linkedin.example/jobs/7",
+      appliedDate: "2026-12-01",
+      notes: null,
+      followUpDate: null,
+    };
+
+    await applyForJob(11);
+    await trackExternalApplication(externalApplication);
+    await updateApplicationStatus(7, "INTERVIEW");
+    await updateApplicationDetails(7, { notes: "Follow up", followUpDate: "2026-12-15" });
+    await getApplicationsPage(0, 10, { status: "APPLIED", source: "LINKEDIN" });
+
+    expect(adapter.mock.calls.map(([config]) => config.url)).toEqual([
+      "/api/applications",
+      "/api/applications/external",
+      "/api/applications/7/status",
+      "/api/applications/7/details",
+      "/api/applications/page",
+    ]);
+    expect(adapter.mock.calls.every(([config]) =>
+      config.headers.Authorization === "Bearer student-token"
+    )).toBe(true);
+    expect(JSON.parse(adapter.mock.calls[0][0].data)).toEqual({ jobId: 11 });
+    expect(JSON.parse(adapter.mock.calls[1][0].data)).toEqual(externalApplication);
+    expect(JSON.parse(adapter.mock.calls[2][0].data)).toEqual({ status: "INTERVIEW" });
   });
 
   it("turns an authenticated 401 into a session-expiration event", async () => {

@@ -69,6 +69,7 @@ public class CompanyController {
                 company.getWebsite(),
                 company.getLocation(),
                 company.getDescription(),
+                company.getCompanyCategory(),
                 company.getCreatedAt()
         );
     }

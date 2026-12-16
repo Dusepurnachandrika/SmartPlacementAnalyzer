@@ -106,7 +106,9 @@ export default function StudentJobsPage() {
               <article className="student-job-listing-card" key={job.id}>
                 <div className="student-job-listing-heading">
                   <div>
-                    <p className="eyebrow">{job.jobType?.replaceAll("_", " ") || "Opportunity"}</p>
+                    <p className="eyebrow">
+                      {job.opportunityType || job.jobType?.replaceAll("_", " ") || "Opportunity"}
+                    </p>
                     <h2>{job.title}</h2>
                     <p>Company #{job.companyId} · {job.location}</p>
                   </div>
@@ -118,8 +120,17 @@ export default function StudentJobsPage() {
                   {job.description || "No description provided."}
                 </p>
                 <div className="student-job-listing-meta">
+                  <span>Company type: {(job.companyCategory || "UNKNOWN").replaceAll("_", " ")}</span>
+                  <span>Work mode: {job.workMode?.replaceAll("_", " ") || "Not specified"}</span>
                   <span>Minimum CGPA: {job.minimumCgpa ?? "Not specified"}</span>
                   <span>Apply by: {formatDate(job.applicationDeadline)}</span>
+                  {job.opportunityType === "INTERNSHIP" && (
+                    <>
+                      <span>Duration: {job.internshipDuration || "Not provided"}</span>
+                      <span>Stipend: {job.stipendAmount == null ? "Not provided" : `${job.stipendAmount} ${job.stipendCurrency || ""}`.trim()}</span>
+                      <span>Skills: {job.requiredSkills || "Not specified"}</span>
+                    </>
+                  )}
                 </div>
                 <Link className="button button-secondary student-job-details-link" to={`/student/jobs/${job.id}`}>
                   View job details

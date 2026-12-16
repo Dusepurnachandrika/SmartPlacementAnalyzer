@@ -59,4 +59,19 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     Optional<Application> findByIdAndJob_Company_Id(Long id, Long companyId);
 
     boolean existsByStudent_IdAndJob_Id(Long studentId, Long jobId);
+
+    boolean existsByStudent_IdAndExternalUrlHash(Long studentId, String externalUrlHash);
+
+    @Query("""
+            select application from Application application
+            where application.student.id = :studentId
+              and (:status is null or application.status = :status)
+              and (:source is null or application.source = :source)
+            """)
+    @EntityGraph(attributePaths = {"student", "job", "job.company"})
+    Page<Application> findByStudent_IdAndFilters(
+            @Param("studentId") Long studentId,
+            @Param("status") ApplicationStatus status,
+            @Param("source") ApplicationSource source,
+            Pageable pageable);
 }

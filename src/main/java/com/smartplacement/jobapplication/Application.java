@@ -18,15 +18,22 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(
         name = "applications",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_applications_student_job",
-                columnNames = {"student_id", "job_id"}
-        )
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_applications_student_job",
+                        columnNames = {"student_id", "job_id"}
+                ),
+                @UniqueConstraint(
+                        name = "uk_applications_student_external_url",
+                        columnNames = {"student_id", "external_url_hash"}
+                )
+        }
 )
 public class Application {
 
@@ -43,14 +50,36 @@ public class Application {
     )
     private Student student;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(
             name = "job_id",
-            nullable = false,
+            nullable = true,
             foreignKey = @ForeignKey(name = "fk_applications_job")
     )
     private Job job;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ApplicationSource source = ApplicationSource.INTERNAL;
+
+    @Column(name = "external_company_name", length = 150)
+    private String externalCompanyName;
+
+    @Column(name = "external_job_title", length = 200)
+    private String externalJobTitle;
+
+    @Column(name = "application_url", length = 2048)
+    private String applicationUrl;
+
+    @Column(name = "external_url_hash", length = 64, columnDefinition = "CHAR(64)")
+    private String externalUrlHash;
+
+    @Column(columnDefinition = "TEXT")
+    private String notes;
+
+    @Column(name = "follow_up_date")
+    private LocalDate followUpDate;
 
     @NotNull
     @Enumerated(EnumType.STRING)
@@ -106,6 +135,62 @@ public class Application {
 
     public void setJob(Job job) {
         this.job = job;
+    }
+
+    public ApplicationSource getSource() {
+        return source;
+    }
+
+    public void setSource(ApplicationSource source) {
+        this.source = source;
+    }
+
+    public String getExternalCompanyName() {
+        return externalCompanyName;
+    }
+
+    public void setExternalCompanyName(String externalCompanyName) {
+        this.externalCompanyName = externalCompanyName;
+    }
+
+    public String getExternalJobTitle() {
+        return externalJobTitle;
+    }
+
+    public void setExternalJobTitle(String externalJobTitle) {
+        this.externalJobTitle = externalJobTitle;
+    }
+
+    public String getApplicationUrl() {
+        return applicationUrl;
+    }
+
+    public void setApplicationUrl(String applicationUrl) {
+        this.applicationUrl = applicationUrl;
+    }
+
+    public String getExternalUrlHash() {
+        return externalUrlHash;
+    }
+
+    public void setExternalUrlHash(String externalUrlHash) {
+        this.externalUrlHash = externalUrlHash;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    public LocalDate getFollowUpDate() {
+        return followUpDate;
+    }
+
+    public void setFollowUpDate(LocalDate followUpDate) {
+        this.followUpDate = followUpDate;
     }
 
     public ApplicationStatus getStatus() {

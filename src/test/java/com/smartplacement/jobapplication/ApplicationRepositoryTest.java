@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.smartplacement.company.Company;
 import com.smartplacement.company.CompanyRepository;
@@ -12,10 +13,12 @@ import com.smartplacement.job.Job;
 import com.smartplacement.job.JobRepository;
 import com.smartplacement.job.JobStatus;
 import com.smartplacement.job.JobType;
+import com.smartplacement.jobapplication.ApplicationSource;
 import com.smartplacement.student.Student;
 import com.smartplacement.student.StudentRepository;
 import com.smartplacement.user.User;
 import com.smartplacement.user.UserRole;
+import jakarta.persistence.Column;
 import jakarta.persistence.EntityManager;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -61,6 +64,14 @@ class ApplicationRepositoryTest {
     private EntityManager entityManager;
 
     @Test
+    void externalUrlHashMappingUsesTheV13FixedWidthColumnDefinition() throws NoSuchFieldException {
+        Column column = Application.class.getDeclaredField("externalUrlHash").getAnnotation(Column.class);
+
+        assertEquals("CHAR(64)", column.columnDefinition());
+        assertEquals(64, column.length());
+    }
+
+    @Test
     void databaseConstraintRejectsDuplicateStudentJobApplications() {
         Student student = persistStudent();
         Job job = persistJob(persistCompany());
@@ -69,6 +80,42 @@ class ApplicationRepositoryTest {
         assertThrows(
                 DataIntegrityViolationException.class,
                 () -> applicationRepository.saveAndFlush(application(student, job)));
+    }
+
+    @Test
+    void storesExternalApplicationWithoutJobAndPreventsDuplicateListingForStudent() {
+        Student student = persistStudent();
+        Application external = new Application();
+        external.setStudent(student);
+        external.setSource(ApplicationSource.LINKEDIN);
+        external.setExternalCompanyName("Example Labs");
+        external.setExternalJobTitle("Platform Intern");
+        external.setApplicationUrl("https://linkedin.example/jobs/123");
+        external.setExternalUrlHash("canonical-listing-hash");
+        external.setStatus(ApplicationStatus.APPLIED);
+        external.setNotes("Follow up");
+        external.setFollowUpDate(LocalDate.now().plusDays(7));
+
+        Application saved = applicationRepository.saveAndFlush(external);
+        entityManager.clear();
+
+        Application loaded = applicationRepository.findByStudent_Id(student.getId()).getFirst();
+        assertEquals(saved.getId(), loaded.getId());
+        assertNull(loaded.getJob());
+        assertEquals(ApplicationSource.LINKEDIN, loaded.getSource());
+        assertEquals("Example Labs", loaded.getExternalCompanyName());
+        assertEquals("https://linkedin.example/jobs/123", loaded.getApplicationUrl());
+        assertEquals(ApplicationStatus.APPLIED, loaded.getStatus());
+        assertTrue(applicationRepository.existsByStudent_IdAndExternalUrlHash(
+                student.getId(), "canonical-listing-hash"));
+
+        Application duplicate = new Application();
+        duplicate.setStudent(student);
+        duplicate.setSource(ApplicationSource.LINKEDIN);
+        duplicate.setExternalUrlHash("canonical-listing-hash");
+        duplicate.setStatus(ApplicationStatus.APPLIED);
+        assertThrows(DataIntegrityViolationException.class,
+                () -> applicationRepository.saveAndFlush(duplicate));
     }
 
     @Test

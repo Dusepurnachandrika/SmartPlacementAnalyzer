@@ -198,16 +198,21 @@ class ApplicationServiceTest {
     }
 
     @Test
-    void studentCannotReviewApplications() {
-        assertThrows(
-                AccessDeniedException.class,
-                () -> applicationService.updateStatus(
-                        50L,
-                        new ApplicationStatusRequest(ApplicationStatus.SHORTLISTED),
-                        studentPrincipal(42L)));
+    void studentCanUpdateOwnApplicationTrackerStatus() {
+        Student student = student(10L, 42L);
+        Application application = application(50L, student, job(20L, 30L, JobStatus.OPEN));
+        when(studentRepository.findByUser_Id(42L)).thenReturn(List.of(student));
+        when(applicationRepository.findByIdAndStudent_Id(50L, 10L)).thenReturn(Optional.of(application));
+        when(applicationRepository.saveAndFlush(application)).thenReturn(application);
 
-        verify(applicationRepository, never()).findById(any());
-        verify(applicationStatusHistoryRepository, never()).save(any());
+        ApplicationResponse response = applicationService.updateStatus(
+                50L,
+                new ApplicationStatusRequest(ApplicationStatus.ASSESSMENT),
+                studentPrincipal(42L));
+
+        assertEquals(ApplicationStatus.ASSESSMENT, response.status());
+        verify(applicationRepository).saveAndFlush(application);
+        assertHistory(ApplicationStatus.PENDING, ApplicationStatus.ASSESSMENT, 42L);
     }
 
     @Test
@@ -226,6 +231,124 @@ class ApplicationServiceTest {
         assertEquals(ApplicationStatus.PENDING, history.getFromStatus());
         assertEquals(ApplicationStatus.WITHDRAWN, history.getToStatus());
         assertEquals(42L, history.getActor().getId());
+    }
+
+    @Test
+    void studentCanTrackExternalApplicationWithCanonicalUrlAndMetadata() {
+        Student student = student(10L, 42L);
+        LocalDate appliedDate = LocalDate.of(2026, 12, 1);
+        when(studentRepository.findByUser_Id(42L)).thenReturn(List.of(student));
+        when(applicationRepository.existsByStudent_IdAndExternalUrlHash(anyLong(), any()))
+                .thenReturn(false);
+        when(applicationRepository.saveAndFlush(any(Application.class))).thenAnswer(invocation -> {
+            Application saved = invocation.getArgument(0);
+            saved.setId(88L);
+            return saved;
+        });
+
+        ApplicationResponse response = applicationService.trackExternal(
+                studentPrincipal(42L),
+                new ExternalApplicationRequest(
+                        "  Example Labs ",
+                        "  Platform Intern ",
+                        ApplicationSource.LINKEDIN,
+                        "https://LinkedIn.com/jobs/view/123/",
+                        appliedDate,
+                        "Follow up with recruiter",
+                        LocalDate.of(2026, 12, 10)
+                ));
+
+        assertEquals(88L, response.applicationId());
+        assertEquals("Example Labs", response.companyName());
+        assertEquals("Platform Intern", response.jobTitle());
+        assertEquals(ApplicationSource.LINKEDIN, response.source());
+        assertEquals("https://linkedin.com/jobs/view/123/", response.applicationUrl());
+        assertEquals(ApplicationStatus.APPLIED, response.status());
+        assertEquals(appliedDate.atTime(12, 0), response.appliedAt());
+        assertEquals(LocalDate.of(2026, 12, 10), response.followUpDate());
+        assertEquals("Follow up with recruiter", response.notes());
+        assertNull(response.jobId());
+        ArgumentCaptor<Application> captor = ArgumentCaptor.forClass(Application.class);
+        verify(applicationRepository).saveAndFlush(captor.capture());
+        assertEquals(64, captor.getValue().getExternalUrlHash().length());
+        assertEquals(ApplicationSource.LINKEDIN, captor.getValue().getSource());
+        ApplicationStatusHistory history = captureSingleHistory();
+        assertEquals(ApplicationStatus.APPLIED, history.getToStatus());
+        assertEquals(42L, history.getActor().getId());
+    }
+
+    @Test
+    void duplicateExternalApplicationIsRejectedBeforeInsert() {
+        when(studentRepository.findByUser_Id(42L)).thenReturn(List.of(student(10L, 42L)));
+        when(applicationRepository.existsByStudent_IdAndExternalUrlHash(anyLong(), any()))
+                .thenReturn(true);
+
+        assertThrows(ApplicationConflictException.class, () -> applicationService.trackExternal(
+                studentPrincipal(42L),
+                externalRequest("https://jobs.example/jobs/1")));
+
+        verify(applicationRepository, never()).saveAndFlush(any());
+        verify(applicationStatusHistoryRepository, never()).save(any());
+    }
+
+    @Test
+    void externalApplicationRejectsInternalSourceAndCredentialBearingUrls() {
+        when(studentRepository.findByUser_Id(42L)).thenReturn(List.of(student(10L, 42L)));
+
+        assertThrows(InvalidApplicationRequestException.class, () -> applicationService.trackExternal(
+                studentPrincipal(42L),
+                new ExternalApplicationRequest(
+                        "Example", "Engineer", ApplicationSource.INTERNAL,
+                        "https://jobs.example/jobs/1", null, null, null)));
+        assertThrows(InvalidApplicationRequestException.class, () -> applicationService.trackExternal(
+                studentPrincipal(42L),
+                externalRequest("https://user:password@jobs.example/jobs/1")));
+
+        verify(applicationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void studentCanUpdateOwnTrackerStatusAndCannotUpdateAnotherStudentsDetails() {
+        Student student = student(10L, 42L);
+        Application application = application(50L, student, job(20L, 30L, JobStatus.OPEN));
+        application.setSource(ApplicationSource.INTERNAL);
+        when(studentRepository.findByUser_Id(42L)).thenReturn(List.of(student));
+        when(applicationRepository.findByIdAndStudent_Id(50L, 10L)).thenReturn(Optional.of(application));
+        when(applicationRepository.saveAndFlush(application)).thenReturn(application);
+
+        ApplicationResponse updated = applicationService.updateStatus(
+                50L,
+                new ApplicationStatusRequest(ApplicationStatus.INTERVIEW),
+                studentPrincipal(42L));
+
+        assertEquals(ApplicationStatus.INTERVIEW, updated.status());
+        assertHistory(ApplicationStatus.PENDING, ApplicationStatus.INTERVIEW, 42L);
+
+        when(applicationRepository.findByIdAndStudent_Id(51L, 10L)).thenReturn(Optional.empty());
+        assertThrows(ApplicationNotFoundException.class, () -> applicationService.updateDetails(
+                51L,
+                new ApplicationDetailsRequest("private note", LocalDate.now().plusDays(1)),
+                studentPrincipal(42L)));
+    }
+
+    @Test
+    void studentCannotSetUnsupportedLegacyTrackerStatuses() {
+        Student student = student(10L, 42L);
+        Application application = application(50L, student, job(20L, 30L, JobStatus.OPEN));
+        when(studentRepository.findByUser_Id(42L)).thenReturn(List.of(student));
+        when(applicationRepository.findByIdAndStudent_Id(50L, 10L)).thenReturn(Optional.of(application));
+
+        assertThrows(ApplicationConflictException.class, () -> applicationService.updateStatus(
+                50L,
+                new ApplicationStatusRequest(ApplicationStatus.PENDING),
+                studentPrincipal(42L)));
+        verify(applicationRepository, never()).saveAndFlush(any());
+    }
+
+    private ExternalApplicationRequest externalRequest(String applicationUrl) {
+        return new ExternalApplicationRequest(
+                "Example", "Engineer", ApplicationSource.INDEED, applicationUrl,
+                LocalDate.now(), null, null);
     }
 
     @Test
@@ -314,6 +437,8 @@ class ApplicationServiceTest {
 
     @Test
     void invalidReviewStatusAndTransitionAreRejected() {
+        Application application = application(50L, student(10L, 42L), job(20L, 30L, JobStatus.OPEN));
+        when(applicationRepository.findById(50L)).thenReturn(Optional.of(application));
         assertThrows(
                 ApplicationConflictException.class,
                 () -> applicationService.updateStatus(
@@ -321,9 +446,7 @@ class ApplicationServiceTest {
                         new ApplicationStatusRequest(ApplicationStatus.WITHDRAWN),
                         adminPrincipal()));
 
-        Application application = application(50L, student(10L, 42L), job(20L, 30L, JobStatus.OPEN));
         application.setStatus(ApplicationStatus.WITHDRAWN);
-        when(applicationRepository.findById(50L)).thenReturn(Optional.of(application));
 
         assertThrows(
                 ApplicationConflictException.class,

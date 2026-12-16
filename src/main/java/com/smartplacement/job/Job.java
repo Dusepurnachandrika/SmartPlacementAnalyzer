@@ -1,5 +1,6 @@
 package com.smartplacement.job;
 
+import com.smartplacement.company.CompanyCategory;
 import com.smartplacement.company.Company;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -91,6 +92,37 @@ public class Job {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private JobStatus status;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "opportunity_type", nullable = false, length = 20)
+    private OpportunityType opportunityType = OpportunityType.JOB;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "work_mode", length = 20)
+    private WorkMode workMode;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "experience_requirement", nullable = false, length = 20)
+    private ExperienceRequirement experienceRequirement = ExperienceRequirement.ANY;
+
+    @Size(max = 100)
+    @Column(name = "internship_duration", length = 100)
+    private String internshipDuration;
+
+    @DecimalMin("0.00")
+    @Digits(integer = 10, fraction = 2)
+    @Column(name = "stipend_amount", precision = 12, scale = 2)
+    private BigDecimal stipendAmount;
+
+    @Size(min = 3, max = 3)
+    @Column(name = "stipend_currency", length = 3)
+    private String stipendCurrency;
+
+    @Size(max = 3000)
+    @Column(columnDefinition = "TEXT")
+    private String eligibility;
 
     @NotNull
     @Column(nullable = false, updatable = false)
@@ -200,6 +232,70 @@ public class Job {
 
     public void setStatus(JobStatus status) {
         this.status = status;
+    }
+
+    public OpportunityType getOpportunityType() {
+        return opportunityType;
+    }
+
+    public void setOpportunityType(OpportunityType opportunityType) {
+        this.opportunityType = opportunityType == null
+                ? (jobType == JobType.INTERNSHIP ? OpportunityType.INTERNSHIP : OpportunityType.JOB)
+                : opportunityType;
+    }
+
+    public WorkMode getWorkMode() {
+        return workMode;
+    }
+
+    public void setWorkMode(WorkMode workMode) {
+        this.workMode = workMode;
+    }
+
+    public ExperienceRequirement getExperienceRequirement() {
+        return experienceRequirement;
+    }
+
+    public void setExperienceRequirement(ExperienceRequirement experienceRequirement) {
+        this.experienceRequirement = experienceRequirement == null
+                ? ExperienceRequirement.ANY
+                : experienceRequirement;
+    }
+
+    public String getInternshipDuration() {
+        return internshipDuration;
+    }
+
+    public void setInternshipDuration(String internshipDuration) {
+        this.internshipDuration = internshipDuration;
+    }
+
+    public BigDecimal getStipendAmount() {
+        return stipendAmount;
+    }
+
+    public void setStipendAmount(BigDecimal stipendAmount) {
+        this.stipendAmount = stipendAmount;
+    }
+
+    public String getStipendCurrency() {
+        return stipendCurrency;
+    }
+
+    public void setStipendCurrency(String stipendCurrency) {
+        this.stipendCurrency = stipendCurrency == null ? null : stipendCurrency.toUpperCase(java.util.Locale.ROOT);
+    }
+
+    public String getEligibility() {
+        return eligibility;
+    }
+
+    public void setEligibility(String eligibility) {
+        this.eligibility = eligibility;
+    }
+
+    public CompanyCategory getCompanyCategory() {
+        return company == null ? CompanyCategory.UNKNOWN : company.getCompanyCategory();
     }
 
     public LocalDateTime getCreatedAt() {

@@ -59,7 +59,7 @@ export default function StudentApplicationDetailPage() {
   }, [applicationId, loadAttempt]);
 
   async function handleWithdraw() {
-    if (!application || application.status !== "PENDING" || isWithdrawing) {
+    if (!application || !["PENDING", "APPLIED"].includes(application.status) || isWithdrawing) {
       return;
     }
 
@@ -117,8 +117,8 @@ export default function StudentApplicationDetailPage() {
       <header className="student-feature-heading">
         <div>
           <p className="eyebrow">Application details</p>
-          <h1>{application.jobTitle || `Job #${application.jobId}`}</h1>
-          <p>{application.companyName || `Company #${application.companyId}`}</p>
+          <h1>{application.jobTitle || (application.jobId ? `Job #${application.jobId}` : "External opportunity")}</h1>
+          <p>{application.companyName || (application.companyId ? `Company #${application.companyId}` : "External opportunity")}</p>
         </div>
         <span className={`student-application-status student-application-status-${application.status?.toLowerCase()}`}>
           {application.status?.replaceAll("_", " ") || "Status unavailable"}
@@ -139,7 +139,13 @@ export default function StudentApplicationDetailPage() {
           </div>
           <div>
             <dt>Job</dt>
-            <dd><Link to={`/student/jobs/${application.jobId}`}>{application.jobTitle || `Job #${application.jobId}`}</Link></dd>
+            <dd>
+              {application.jobId
+                ? <Link to={`/student/jobs/${application.jobId}`}>{application.jobTitle || `Job #${application.jobId}`}</Link>
+                : application.applicationUrl
+                  ? <a href={application.applicationUrl} rel="noopener noreferrer" target="_blank">{application.jobTitle || "Open original listing"}</a>
+                  : application.jobTitle || "External opportunity"}
+            </dd>
           </div>
           <div>
             <dt>Company</dt>
@@ -157,9 +163,21 @@ export default function StudentApplicationDetailPage() {
             <dt>Last updated</dt>
             <dd>{formatDateTime(application.updatedAt)}</dd>
           </div>
+          <div>
+            <dt>Source</dt>
+            <dd>{application.source?.replaceAll("_", " ") || "Not specified"}</dd>
+          </div>
+          <div>
+            <dt>Follow-up</dt>
+            <dd>{application.followUpDate || "Not set"}</dd>
+          </div>
+          <div>
+            <dt>Notes</dt>
+            <dd>{application.notes || "No notes"}</dd>
+          </div>
         </dl>
 
-        {application.status === "PENDING" && (
+        {["PENDING", "APPLIED"].includes(application.status) && (
           <div className="student-detail-actions">
             <button
               className="button button-quiet application-withdraw-button"

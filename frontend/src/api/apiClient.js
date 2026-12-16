@@ -117,9 +117,30 @@ export async function getJobSkillMatch(jobId, { signal } = {}) {
   return response.data;
 }
 
-export async function getJobsPage(page = 0, size = 10, { signal, status } = {}) {
+export async function getJobsPage(page = 0, size = 10, {
+  signal,
+  status,
+  opportunityType,
+  companyCategory,
+  workMode,
+  experienceRequirement,
+  targetRole,
+  skills,
+  location,
+} = {}) {
   const response = await apiClient.get("/api/jobs/page", {
-    params: { page, size, ...(status ? { status } : {}) },
+    params: {
+      page,
+      size,
+      ...(status ? { status } : {}),
+      ...(opportunityType ? { opportunityType } : {}),
+      ...(companyCategory ? { companyCategory } : {}),
+      ...(workMode ? { workMode } : {}),
+      ...(experienceRequirement ? { experienceRequirement } : {}),
+      ...(targetRole ? { targetRole } : {}),
+      ...(skills ? { skills } : {}),
+      ...(location ? { location } : {}),
+    },
     signal,
   });
   return response.data;
@@ -178,9 +199,9 @@ export async function createCompanyUser(details) {
   return response.data;
 }
 
-export async function getApplicationsPage(page = 0, size = 10, { signal } = {}) {
+export async function getApplicationsPage(page = 0, size = 10, { signal, status, source } = {}) {
   const response = await apiClient.get("/api/applications/page", {
-    params: { page, size },
+    params: { page, size, ...(status ? { status } : {}), ...(source ? { source } : {}) },
     signal,
   });
   return response.data;
@@ -204,6 +225,19 @@ export async function updateApplicationStatus(applicationId, status) {
 
 export async function applyForJob(jobId) {
   const response = await apiClient.post("/api/applications", { jobId });
+  return response.data;
+}
+
+export async function trackExternalApplication(application) {
+  const response = await apiClient.post("/api/applications/external", application);
+  return response.data;
+}
+
+export async function updateApplicationDetails(applicationId, details) {
+  const response = await apiClient.patch(
+    `/api/applications/${encodeURIComponent(applicationId)}/details`,
+    details,
+  );
   return response.data;
 }
 
