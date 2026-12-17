@@ -7,6 +7,7 @@ import {
   getJobsPage,
   getMyStudentProfile,
   loginRequest,
+  searchExternalOpportunities,
   trackExternalApplication,
   updateApplicationDetails,
   updateApplicationStatus,
@@ -141,6 +142,35 @@ describe("API client authentication and error handling", () => {
       targetRole: "Python Developer",
       skills: "Python, SQL",
       location: "Pune",
+    });
+  });
+
+  it("searches the authenticated remote listings endpoint with the selected filters", async () => {
+    installWindow("student-token");
+    const adapter = successAdapter({ jobs: [], page: 1, totalCount: 0 });
+    apiClient.defaults.adapter = adapter;
+
+    await searchExternalOpportunities({
+      role: "Java Developer",
+      skills: "Java, SQL",
+      country: "IN",
+      experience: "ENTRY_LEVEL",
+      opportunityType: "INTERNSHIP",
+      page: 2,
+    });
+
+    expect(adapter.mock.calls[0][0]).toMatchObject({
+      method: "get",
+      url: "/api/students/me/external-opportunities",
+      headers: { Authorization: "Bearer student-token" },
+      params: {
+        role: "Java Developer",
+        skills: "Java, SQL",
+        country: "IN",
+        experience: "ENTRY_LEVEL",
+        opportunityType: "INTERNSHIP",
+        page: 2,
+      },
     });
   });
 

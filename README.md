@@ -14,6 +14,7 @@ This project provides a backend API for those workflows. Its readiness and match
 - **Student management:** student profiles linked to authenticated user accounts, with student ownership checks.
 - **Company management:** company profiles and administrator-managed company-user ownership assignments.
 - **Job management and search:** job creation, editing, closing, and search by status, company, or keyword.
+- **External remote opportunities:** authenticated Himalayas search results with active-listing filtering, source credit, and direct application links; country-level results are separate from SmartPlacement listings and the ten external platform searches.
 - **Applications and status history:** apply to open jobs, review applications, withdraw pending applications, and record status transitions.
 - **Student skills:** maintain a normalized skill catalog and replace or retrieve a student's own skill list.
 - **Job skill matching:** case-insensitive comparison of student skills with a job's required skills, including matched and missing skills and a match percentage.

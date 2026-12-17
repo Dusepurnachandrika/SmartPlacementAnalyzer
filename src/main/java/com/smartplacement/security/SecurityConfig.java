@@ -63,6 +63,8 @@ public class SecurityConfig {
                         .hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/students/me/learning-roadmap")
                         .hasRole("STUDENT")
+                        .requestMatchers(HttpMethod.GET, "/api/students/me/external-opportunities")
+                        .hasRole("STUDENT")
                         .requestMatchers(HttpMethod.PUT, "/api/students/me/learning-roadmap/progress")
                         .hasRole("STUDENT")
                         .requestMatchers(

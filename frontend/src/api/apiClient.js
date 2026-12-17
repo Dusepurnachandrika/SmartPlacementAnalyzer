@@ -146,6 +146,14 @@ export async function getJobsPage(page = 0, size = 10, {
   return response.data;
 }
 
+export async function searchExternalOpportunities(criteria, { signal } = {}) {
+  const response = await apiClient.get("/api/students/me/external-opportunities", {
+    params: criteria,
+    signal,
+  });
+  return response.data;
+}
+
 export async function createJob(job) {
   const response = await apiClient.post("/api/jobs", job);
   return response.data;

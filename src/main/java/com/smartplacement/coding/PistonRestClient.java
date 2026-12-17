@@ -6,6 +6,7 @@ import java.net.http.HttpTimeoutException;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -29,7 +30,9 @@ public class PistonRestClient implements PistonExecutionClient {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
-    public PistonRestClient(RestClient pistonRestClient, ObjectMapper objectMapper) {
+    public PistonRestClient(
+            @Qualifier("pistonHttpRestClient") RestClient pistonRestClient,
+            ObjectMapper objectMapper) {
         this.restClient = pistonRestClient;
         this.objectMapper = objectMapper;
     }

@@ -12,7 +12,8 @@ import {
   validateJobFinderCriteria,
   WORK_MODE_FILTERS,
 } from "../utils/jobFinder.js";
-import { getJobsPage, getStudentSkills } from "../api/apiClient.js";
+import { getJobsPage, getStudentSkills, searchExternalOpportunities } from "../api/apiClient.js";
+import ExternalRemoteListings from "../components/ExternalRemoteListings.jsx";
 
 const DEFAULT_LOCATION = "India";
 const DEFAULT_ROLE = COMMON_JOB_ROLES[0];
@@ -22,6 +23,7 @@ export default function StudentJobFinderPage() {
   const [targetRole, setTargetRole] = useState(DEFAULT_ROLE);
   const [searchKeywords, setSearchKeywords] = useState(DEFAULT_ROLE);
   const [location, setLocation] = useState(DEFAULT_LOCATION);
+  const [remoteCountry, setRemoteCountry] = useState("IN");
   const [experience, setExperience] = useState("fresher");
   const [workMode, setWorkMode] = useState("any");
   const [opportunityType, setOpportunityType] = useState("any");
@@ -33,6 +35,11 @@ export default function StudentJobFinderPage() {
   const [internalJobs, setInternalJobs] = useState([]);
   const [internalJobsError, setInternalJobsError] = useState("");
   const [isSearchingInternal, setIsSearchingInternal] = useState(false);
+  const [externalResult, setExternalResult] = useState(null);
+  const [externalError, setExternalError] = useState("");
+  const [isSearchingExternal, setIsSearchingExternal] = useState(false);
+  const [externalRequestedPage, setExternalRequestedPage] = useState(1);
+  const externalSearchController = useRef(null);
   const roleWasEdited = useRef(false);
 
   useEffect(() => {
@@ -61,7 +68,10 @@ export default function StudentJobFinderPage() {
         }
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      externalSearchController.current?.abort();
+    };
   }, []);
 
   const roleOptions = useMemo(
@@ -73,8 +83,13 @@ export default function StudentJobFinderPage() {
     : [];
 
   function clearSearchResults() {
+    externalSearchController.current?.abort();
+    externalSearchController.current = null;
     setValidationMessage("");
     setSearchedCriteria(null);
+    setExternalResult(null);
+    setExternalError("");
+    setIsSearchingExternal(false);
   }
 
   function handleTargetRoleChange(event) {
@@ -90,6 +105,7 @@ export default function StudentJobFinderPage() {
     const criteria = {
       role: searchKeywords,
       location,
+      remoteCountry,
       experience,
       workMode,
       opportunityType,
@@ -108,10 +124,17 @@ export default function StudentJobFinderPage() {
       ...criteria,
       role: criteria.role.trim(),
       location: criteria.location.trim(),
+      remoteCountry: criteria.remoteCountry.trim().toUpperCase(),
       skills: criteria.skills.trim(),
       opportunityType: toOpportunityType(experience, opportunityType) ?? "any",
     };
+    externalSearchController.current?.abort();
+    externalSearchController.current = null;
     setSearchedCriteria(normalizedCriteria);
+    setExternalResult(null);
+    setExternalError("");
+    setExternalRequestedPage(1);
+    setIsSearchingExternal(false);
     setInternalJobs([]);
     setInternalJobsError("");
     setIsSearchingInternal(true);
@@ -135,6 +158,67 @@ export default function StudentJobFinderPage() {
     } finally {
       setIsSearchingInternal(false);
     }
+  }
+
+  async function searchRemoteListings(page = 1) {
+    if (!searchedCriteria) {
+      return;
+    }
+    if (!/^[A-Za-z]{2}$/.test(searchedCriteria.remoteCountry)) {
+      setExternalError("Enter a valid two-letter country code for Himalayas listings.");
+      return;
+    }
+
+    externalSearchController.current?.abort();
+    const controller = new AbortController();
+    externalSearchController.current = controller;
+    setExternalRequestedPage(page);
+    setExternalError("");
+    setIsSearchingExternal(true);
+    try {
+      const experience = {
+        fresher: "FRESHER",
+        "entry-level": "ENTRY_LEVEL",
+        experienced: "EXPERIENCED",
+      }[searchedCriteria.experience] ?? "ANY";
+      const opportunityType = searchedCriteria.opportunityType === "any"
+        ? "ANY"
+        : searchedCriteria.opportunityType;
+      const response = await searchExternalOpportunities({
+        role: searchedCriteria.role,
+        skills: searchedCriteria.skills,
+        country: searchedCriteria.remoteCountry,
+        experience,
+        opportunityType,
+        page,
+      }, { signal: controller.signal });
+      if (!Array.isArray(response?.jobs)) {
+        throw new Error("The server returned an invalid remote listing response.");
+      }
+
+      setExternalResult((previous) => {
+        if (page === 1 || !previous) {
+          return response;
+        }
+        const byId = new Map(previous.jobs.map((job) => [job.providerId, job]));
+        for (const job of response.jobs) {
+          byId.set(job.providerId, job);
+        }
+        return { ...response, jobs: [...byId.values()] };
+      });
+    } catch (requestError) {
+      if (!controller.signal.aborted) {
+        setExternalError(requestError.message || "Unable to load Himalayas remote listings.");
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsSearchingExternal(false);
+      }
+    }
+  }
+
+  function retryRemoteListings() {
+    void searchRemoteListings(externalRequestedPage);
   }
 
   return (
@@ -208,6 +292,22 @@ export default function StudentJobFinderPage() {
                 placeholder="City, state, or country"
                 value={location}
               />
+            </div>
+
+            <div className="job-finder-field">
+              <label htmlFor="himalayas-country">Country for remote listings</label>
+              <input
+                autoComplete="country"
+                id="himalayas-country"
+                maxLength={2}
+                onChange={(event) => {
+                  setRemoteCountry(event.target.value.toUpperCase());
+                  clearSearchResults();
+                }}
+                placeholder="IN"
+                value={remoteCountry}
+              />
+              <span className="job-finder-hint">Two-letter country code; city-level matching is not provided.</span>
             </div>
 
             <div className="job-finder-field">
@@ -326,6 +426,7 @@ export default function StudentJobFinderPage() {
             </div>
             <dl className="job-finder-criteria-list">
               <div><dt>Location</dt><dd>{searchedCriteria.location}</dd></div>
+              <div><dt>Remote country</dt><dd>{searchedCriteria.remoteCountry}</dd></div>
               <div><dt>Skills</dt><dd>{searchedCriteria.skills || "Any"}</dd></div>
               <div>
                 <dt>Opportunity</dt>
@@ -385,6 +486,21 @@ export default function StudentJobFinderPage() {
               </div>
             )}
           </section>
+
+          <ExternalRemoteListings
+            canSearch={Boolean(searchedCriteria.role)}
+            error={externalError}
+            hasMore={Boolean(
+              externalResult &&
+              externalResult.page < 100 &&
+              externalResult.page * externalResult.pageSize < externalResult.totalCount
+            )}
+            isLoading={isSearchingExternal}
+            onLoadMore={() => void searchRemoteListings(externalResult.page + 1)}
+            onRetry={retryRemoteListings}
+            onSearch={() => void searchRemoteListings(1)}
+            result={externalResult}
+          />
 
           <div className="job-finder-platform-grid">
             {externalSearches.map((platform) => (
