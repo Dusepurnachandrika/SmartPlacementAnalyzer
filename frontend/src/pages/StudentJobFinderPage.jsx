@@ -8,6 +8,7 @@ import {
   getSuggestedJobRoles,
   OPPORTUNITY_FILTERS,
   toExperienceRequirement,
+  toOpportunityType,
   validateJobFinderCriteria,
   WORK_MODE_FILTERS,
 } from "../utils/jobFinder.js";
@@ -108,6 +109,7 @@ export default function StudentJobFinderPage() {
       role: criteria.role.trim(),
       location: criteria.location.trim(),
       skills: criteria.skills.trim(),
+      opportunityType: toOpportunityType(experience, opportunityType) ?? "any",
     };
     setSearchedCriteria(normalizedCriteria);
     setInternalJobs([]);
@@ -116,12 +118,10 @@ export default function StudentJobFinderPage() {
     try {
       const response = await getJobsPage(0, 20, {
         status: "OPEN",
-        opportunityType: opportunityType === "any"
-          ? undefined
-          : opportunityType,
+        opportunityType: toOpportunityType(experience, opportunityType),
         companyCategory: companyCategory === "any" ? undefined : companyCategory,
         workMode: workMode === "any" ? undefined : workMode.toUpperCase(),
-        experienceRequirement: toExperienceRequirement(experience),
+        experienceRequirement: toExperienceRequirement(experience, opportunityType),
         targetRole: normalizedCriteria.role,
         skills: normalizedCriteria.skills || undefined,
         location: normalizedCriteria.location,
@@ -215,7 +215,13 @@ export default function StudentJobFinderPage() {
               <select
                 id="job-finder-experience"
                 onChange={(event) => {
-                  setExperience(event.target.value);
+                  const nextExperience = event.target.value;
+                  setExperience(nextExperience);
+                  if (nextExperience === "internship") {
+                    setOpportunityType("INTERNSHIP");
+                  } else if (experience === "internship" && opportunityType === "INTERNSHIP") {
+                    setOpportunityType("any");
+                  }
                   clearSearchResults();
                 }}
                 value={experience}
@@ -231,7 +237,13 @@ export default function StudentJobFinderPage() {
               <select
                 id="job-finder-opportunity-type"
                 onChange={(event) => {
-                  setOpportunityType(event.target.value);
+                  const nextOpportunityType = event.target.value;
+                  setOpportunityType(nextOpportunityType);
+                  if (nextOpportunityType === "INTERNSHIP") {
+                    setExperience("internship");
+                  } else if (experience === "internship") {
+                    setExperience("any");
+                  }
                   clearSearchResults();
                 }}
                 value={opportunityType}
@@ -381,8 +393,9 @@ export default function StudentJobFinderPage() {
                   <p className="eyebrow">External platform</p>
                   <h2>{platform.name}</h2>
                   <p>
-                    View matching listings on {platform.name}. Review each listing and apply
-                    directly through the platform.
+                    {platform.criteriaNote
+                      ? platform.criteriaNote
+                      : `View matching listings on ${platform.name}. Review each listing and apply directly through the platform.`}
                   </p>
                 </div>
                 <div className="job-finder-platform-actions">
@@ -408,7 +421,8 @@ export default function StudentJobFinderPage() {
           </div>
           <p className="job-finder-disclaimer">
             SmartPlacement does not scrape or fabricate external listings. Availability and platform
-            filters are controlled by each provider; company type is included as a search keyword when supported.
+            filters are controlled by each provider, so senior-role exclusions and experience matches
+            cannot be guaranteed. We use platform-specific filters where available and search terms elsewhere.
           </p>
         </section>
       )}

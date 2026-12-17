@@ -1,20 +1,34 @@
 export const EXPERIENCE_FILTERS = [
   { value: "any", label: "Any experience" },
-  { value: "fresher", label: "Fresher" },
+  { value: "internship", label: "Internship" },
+  { value: "fresher", label: "Fresher / 0 years" },
+  { value: "entry-level", label: "Entry-level / 0–1 years" },
   { value: "experienced", label: "Experience required" },
 ];
 
-export function toExperienceRequirement(experience) {
+export function toExperienceRequirement(experience, opportunityType) {
+  if (experience === "internship" || opportunityType === "INTERNSHIP") {
+    return undefined;
+  }
   switch (experience) {
     case "any":
       return undefined;
     case "fresher":
       return "FRESHER";
+    case "entry-level":
+      return "ENTRY_LEVEL";
     case "experienced":
       return "EXPERIENCED";
     default:
       throw new Error("Choose a supported experience filter.");
   }
+}
+
+export function toOpportunityType(experience, opportunityType) {
+  if (experience === "internship" || opportunityType === "INTERNSHIP") {
+    return "INTERNSHIP";
+  }
+  return opportunityType === "any" ? undefined : opportunityType;
 }
 
 export const WORK_MODE_FILTERS = [
@@ -164,47 +178,83 @@ export function buildExternalJobSearches(criteria) {
 
   const role = criteria.role.trim();
   const location = criteria.location.trim();
-  const opportunityType = criteria.opportunityType ?? "any";
+  const opportunityType = toOpportunityType(
+    criteria.experience,
+    criteria.opportunityType ?? "any",
+  ) ?? "any";
+  const experience = criteria.experience === "internship" || opportunityType === "INTERNSHIP"
+    ? "internship"
+    : criteria.experience;
   const companyCategory = criteria.companyCategory ?? "any";
-  const experience = criteria.experience === "any"
-    ? ""
-    : EXPERIENCE_LABELS[criteria.experience];
   const workMode = criteria.workMode === "any" ? "" : WORK_MODE_LABELS[criteria.workMode];
   const companyLabel = companyCategory === "any"
     ? ""
     : companyCategory === "PRODUCT_BASED" ? "product-based company" : "service-based company";
   const opportunityLabel = opportunityType === "INTERNSHIP"
     ? "internship"
-    : opportunityType === "JOB" ? "job" : "";
-  const keywords = [
-    role,
-    criteria.skills?.trim(),
-    opportunityLabel,
-    experience,
-    workMode,
-    companyLabel,
-  ].filter(Boolean).join(" ");
+    : "";
+  const coreKeywords = [role, criteria.skills?.trim(), opportunityLabel, workMode, companyLabel]
+    .filter(Boolean);
+  const lowExperiencePreference = ["fresher", "entry-level"].includes(experience);
+  const fresherTerms = [
+    "fresher",
+    '"entry level"',
+    '"0 years experience"',
+    '"graduate trainee"',
+    '"graduate engineer trainee"',
+    '"associate engineer"',
+  ];
+  const entryLevelTerms = [
+    '"entry level"',
+    '"0-1 years"',
+    "fresher",
+    '"graduate trainee"',
+    '"graduate engineer trainee"',
+    '"associate engineer"',
+  ];
+  const preferenceTerms = experience === "fresher"
+      ? ["fresher", ...fresherTerms.slice(1)]
+      : experience === "entry-level"
+        ? entryLevelTerms
+        : [];
+  const booleanPreference = preferenceTerms.length > 1
+    ? `(${preferenceTerms.join(" OR ")})`
+    : preferenceTerms.join(" ");
+  const preferenceLabel = experience === "fresher"
+    ? "fresher"
+    : experience === "entry-level"
+      ? '"entry level"'
+      : experience === "experienced"
+        ? "Experience required"
+        : experience === "internship" ? "" : booleanPreference;
+  const keywords = [...coreKeywords, preferenceLabel].filter(Boolean).join(" ");
+  const strictKeywords = (platform) => {
+    if (!lowExperiencePreference || !["linkedin", "indeed"].includes(platform)) {
+      return keywords;
+    }
+    const exclusions = platform === "indeed"
+      ? '-senior -lead -manager -"5+ years" -"5 years"'
+      : 'NOT senior NOT lead NOT manager NOT "5+ years" NOT "5 years"';
+    return `${[...coreKeywords, booleanPreference].filter(Boolean).join(" ")} ${exclusions}`;
+  };
   const locationSlug = slugify(location) || "location";
   const roleSlug = slugify(keywords) || "jobs";
+  const roleOnlySlug = slugify(role) || "jobs";
 
   const naukriUrl = new URL(
     `/${roleSlug}-jobs-in-${locationSlug}`,
     "https://www.naukri.com",
   );
-  naukriUrl.searchParams.set("keyword", keywords);
-  naukriUrl.searchParams.set("location", location);
-  naukriUrl.searchParams.set("experience", criteria.experience);
-  naukriUrl.searchParams.set("opportunity", opportunityType);
-  naukriUrl.searchParams.set("company_type", companyCategory);
-  naukriUrl.searchParams.set("work_mode", criteria.workMode);
 
   const linkedInUrl = new URL("https://www.linkedin.com/jobs/search/");
-  linkedInUrl.searchParams.set("keywords", keywords);
+  linkedInUrl.searchParams.set("keywords", strictKeywords("linkedin"));
   linkedInUrl.searchParams.set("location", location);
   if (opportunityLabel === "internship") {
-    linkedInUrl.searchParams.set("f_E", "1");
-  } else if (criteria.experience === "experienced") {
+    linkedInUrl.searchParams.set("f_JT", "I");
+  } else if (["fresher", "entry-level"].includes(experience)) {
     linkedInUrl.searchParams.set("f_E", "2");
+  } else if (experience === "experienced") {
+    linkedInUrl.searchParams.set("f_E", "3");
   }
   if (criteria.workMode === "remote") {
     linkedInUrl.searchParams.set("f_WT", "2");
@@ -215,7 +265,7 @@ export function buildExternalJobSearches(criteria) {
   }
 
   const indeedUrl = new URL("https://in.indeed.com/jobs");
-  indeedUrl.searchParams.set("q", keywords);
+  indeedUrl.searchParams.set("q", strictKeywords("indeed"));
   indeedUrl.searchParams.set("l", location);
   if (criteria.workMode === "remote") {
     indeedUrl.searchParams.set("remotejob", "1");
@@ -224,6 +274,11 @@ export function buildExternalJobSearches(criteria) {
     indeedUrl.searchParams.set("jt", "internship");
   } else if (opportunityType === "JOB") {
     indeedUrl.searchParams.set("jt", "fulltime");
+  }
+  if (["fresher", "entry-level"].includes(experience)) {
+    indeedUrl.searchParams.set("explvl", "entry_level");
+  } else if (experience === "experienced") {
+    indeedUrl.searchParams.set("explvl", "mid_level");
   }
 
   const founditUrl = new URL("https://www.foundit.in/srp/results");
@@ -234,25 +289,29 @@ export function buildExternalJobSearches(criteria) {
   glassdoorUrl.searchParams.set("sc.keyword", keywords);
   glassdoorUrl.searchParams.set("locKeyword", location);
 
-  const internshalaUrl = new URL("https://internshala.com/internships/");
-  internshalaUrl.searchParams.set("search", keywords);
-  internshalaUrl.searchParams.set("location", location);
+  const internshalaCategory = experience === "internship"
+    ? "internships"
+    : experience === "fresher" ? "fresher-jobs" : "jobs";
+  const internshalaSuffix = experience === "internship" ? "internship" : "jobs";
+  const internshalaUrl = new URL(
+    `/${internshalaCategory}/${roleOnlySlug}-${internshalaSuffix}-in-${locationSlug}/`,
+    "https://internshala.com",
+  );
 
   const wellfoundUrl = new URL("https://wellfound.com/jobs");
-  wellfoundUrl.searchParams.set("query", keywords);
-  wellfoundUrl.searchParams.set("location", location);
 
-  const cutshortUrl = new URL("https://cutshort.io/jobs");
-  cutshortUrl.searchParams.set("search", keywords);
+  const cutshortUrl = new URL("https://cutshort.io/search-jobs");
+  cutshortUrl.searchParams.set("query", keywords);
   cutshortUrl.searchParams.set("location", location);
 
-  const timesJobsUrl = new URL("https://www.timesjobs.com/candidate/job-search.html");
+  const timesJobsUrl = new URL("https://www.timesjobs.com/job-search");
   timesJobsUrl.searchParams.set("txtKeywords", keywords);
   timesJobsUrl.searchParams.set("txtLocation", location);
 
-  const shineUrl = new URL("https://www.shine.com/job-search/");
-  shineUrl.searchParams.set("q", keywords);
-  shineUrl.searchParams.set("loc", location);
+  const shineUrl = new URL(
+    `/job-search/${roleSlug}-jobs-in-${locationSlug}`,
+    "https://www.shine.com",
+  );
 
   return [
     { id: "naukri", name: "Naukri", url: naukriUrl.toString() },
@@ -260,8 +319,18 @@ export function buildExternalJobSearches(criteria) {
     { id: "indeed", name: "Indeed India", url: indeedUrl.toString() },
     { id: "foundit", name: "Foundit", url: founditUrl.toString() },
     { id: "glassdoor", name: "Glassdoor", url: glassdoorUrl.toString() },
-    { id: "internshala", name: "Internshala", url: internshalaUrl.toString() },
-    { id: "wellfound", name: "Wellfound", url: wellfoundUrl.toString() },
+    {
+      id: "internshala",
+      name: "Internshala",
+      url: internshalaUrl.toString(),
+      criteriaNote: "Role, location, and listing type are prefilled; apply other filters on Internshala.",
+    },
+    {
+      id: "wellfound",
+      name: "Wellfound",
+      url: wellfoundUrl.toString(),
+      criteriaNote: "Open Wellfound and enter your selected role and location; no search prefill was verified.",
+    },
     { id: "cutshort", name: "Cutshort", url: cutshortUrl.toString() },
     { id: "timesjobs", name: "TimesJobs", url: timesJobsUrl.toString() },
     { id: "shine", name: "Shine", url: shineUrl.toString() },

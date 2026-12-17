@@ -1,0 +1,3 @@
+ALTER TABLE `jobs`
+    MODIFY COLUMN `experience_requirement` ENUM('ANY', 'FRESHER', 'ENTRY_LEVEL', 'EXPERIENCED')
+        NOT NULL DEFAULT 'ANY';

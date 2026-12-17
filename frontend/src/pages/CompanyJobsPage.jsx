@@ -339,6 +339,7 @@ export default function CompanyJobsPage() {
               >
                 <option value="ANY">Any experience</option>
                 <option value="FRESHER">Fresher</option>
+                <option value="ENTRY_LEVEL">Entry-level / 0–1 years</option>
                 <option value="EXPERIENCED">Experience required</option>
               </select>
             </label>

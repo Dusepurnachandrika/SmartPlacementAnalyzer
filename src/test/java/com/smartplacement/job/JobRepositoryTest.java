@@ -159,6 +159,33 @@ class JobRepositoryTest {
     }
 
     @Test
+    void fresherEntryLevelExperiencedAndInternshipFiltersRemainDistinct() {
+        Job fresherJob = job("Java Developer Fresher", "Bengaluru", company, JobStatus.OPEN);
+        fresherJob.setExperienceRequirement(ExperienceRequirement.FRESHER);
+        Job entryLevelJob = job("Java Developer Entry Level", "Bengaluru", company, JobStatus.OPEN);
+        entryLevelJob.setExperienceRequirement(ExperienceRequirement.ENTRY_LEVEL);
+        Job experiencedJob = job("Senior Java Developer", "Bengaluru", company, JobStatus.OPEN);
+        experiencedJob.setExperienceRequirement(ExperienceRequirement.EXPERIENCED);
+        Job internship = job("Java Developer Intern", "Bengaluru", company, JobStatus.OPEN);
+        internship.setOpportunityType(OpportunityType.INTERNSHIP);
+        internship.setExperienceRequirement(ExperienceRequirement.FRESHER);
+        jobRepository.saveAllAndFlush(List.of(fresherJob, entryLevelJob, experiencedJob, internship));
+
+        assertEquals(
+                List.of("Java Developer Fresher"),
+                findJavaJobs(ExperienceRequirement.FRESHER, OpportunityType.JOB));
+        assertEquals(
+                List.of("Java Developer Entry Level"),
+                findJavaJobs(ExperienceRequirement.ENTRY_LEVEL, OpportunityType.JOB));
+        assertEquals(
+                List.of("Senior Java Developer"),
+                findJavaJobs(ExperienceRequirement.EXPERIENCED, OpportunityType.JOB));
+        assertEquals(
+                List.of("Java Developer Intern"),
+                findJavaJobs(null, OpportunityType.INTERNSHIP));
+    }
+
+    @Test
     void loadsOpenJobsWithCompaniesAndExcludesClosedJobs() {
         List<Job> openJobs = jobRepository.findAllByStatusOrderByIdAsc(JobStatus.OPEN);
 
@@ -188,5 +215,24 @@ class JobRepositoryTest {
         job.setApplicationDeadline(LocalDate.now().plusDays(7));
         job.setStatus(status);
         return job;
+    }
+
+    private List<String> findJavaJobs(
+            ExperienceRequirement experienceRequirement,
+            OpportunityType opportunityType) {
+        return jobRepository.searchOpportunities(
+                        JobStatus.OPEN,
+                        null,
+                        null,
+                        opportunityType,
+                        null,
+                        null,
+                        experienceRequirement,
+                        "Java Developer",
+                        null,
+                        null)
+                .stream()
+                .map(Job::getTitle)
+                .toList();
     }
 }
