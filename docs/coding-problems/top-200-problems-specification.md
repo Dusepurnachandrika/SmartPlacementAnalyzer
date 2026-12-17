@@ -927,6 +927,633 @@ public class Main {
 
 Complexity: Expected `O(n)` time and `O(n)` auxiliary space.
 
+## Reviewed inventory: Problems 46-55
+
+### 46. Three Values with a Target Sum
+
+- Slug: `three-values-with-a-target-sum`
+- Primary category: Arrays
+- Difficulty: Medium
+
+Statement: Given `n` integers and a target, find every unique triplet whose sum equals the target. Sort the values inside each triplet ascending and output triplets in lexicographic order. Duplicate input values must not create duplicate triplets. If no triplet exists, produce no output.
+
+Input format: `n target`, followed by exactly `n` whitespace-separated integers.
+
+Output format: one triplet per line, with the three values separated by single spaces. No header or trailing text.
+
+Constraints: `0 <= n <= 2000`; values fit signed 32-bit; target fits signed 64-bit. Three signed 32-bit values fit signed 64-bit.
+
+Examples:
+
+1. `6 0 / -1 0 1 2 -1 -4` → `-1 -1 2\n-1 0 1`
+2. `4 6 / 1 2 3 4` → `1 2 3`
+
+Edge cases: duplicates, negative values, no result, target zero, and all equal values.
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `4 6 / 1 1 2 3` | `1 2 3` |
+| `6 0 / -2 -1 0 1 2 3` | `-2 -1 3<br>-2 0 2<br>-1 0 1` |
+| `5 5 / 1 1 1 2 2` | `1 2 2` |
+| `3 10 / 1 2 7` | `1 2 7` |
+| `4 1 / 1 1 1 1` | *(no output)* |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        long target = in.nextLong();
+        long[] values = new long[n];
+        for (int i = 0; i < n; i++) values[i] = in.nextLong();
+        Arrays.sort(values);
+
+        List<long[]> answer = new ArrayList<>();
+        for (int i = 0; i < n - 2; i++) {
+            if (i > 0 && values[i] == values[i - 1]) continue;
+            int left = i + 1, right = n - 1;
+            while (left < right) {
+                long sum = values[i] + values[left] + values[right];
+                if (sum == target) {
+                    answer.add(new long[] { values[i], values[left], values[right] });
+                    while (left < right && values[left] == values[left + 1]) left++;
+                    while (left < right && values[right] == values[right - 1]) right--;
+                    left++;
+                    right--;
+                } else if (sum < target) left++;
+                else right--;
+            }
+        }
+        answer.sort(Comparator.comparingLong((long[] a) -> a[0])
+            .thenComparingLong(a -> a[1]).thenComparingLong(a -> a[2]));
+        StringBuilder out = new StringBuilder();
+        for (long[] triple : answer) out.append(triple[0]).append(' ').append(triple[1]).append(' ').append(triple[2]).append('\n');
+        System.out.print(out);
+    }
+}
+```
+
+Complexity: `O(n^2 + r log r)` time and `O(r)` auxiliary storage for returned triplets.
+
+### 47. Reach the Final Array Index
+
+- Slug: `reach-the-final-array-index`
+- Primary category: Greedy and Bit Manipulation
+- Difficulty: Medium
+
+Statement: Given maximum forward jump lengths, determine whether the last index is reachable. An index `i` may advance to any index in `[i+1, i+jumps[i]]` within the array.
+
+Input format: `n`, followed by exactly `n` whitespace-separated non-negative integers.
+
+Output format: `true` or `false`.
+
+Constraints: `1 <= n <= 200000`; jump lengths are in `[0,1000000000]`.
+
+Examples:
+
+1. `5 / 2 3 1 1 4` → `true`
+2. `5 / 3 2 1 0 4` → `false`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `1 / 0` | `true` |
+| `5 / 0 0 0 0 0` | `false` |
+| `6 / 2 0 2 0 1 1` | `true` |
+| `4 / 1 0 1 0` | `false` |
+| `5 / 1 1 1 1 0` | `true` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int[] jumps = new int[n];
+        for (int i = 0; i < n; i++) jumps[i] = in.nextInt();
+        int farthest = 0;
+        for (int i = 0; i < n; i++) {
+            if (i > farthest) break;
+            farthest = Math.max(farthest, i + jumps[i]);
+            if (farthest >= n - 1) break;
+        }
+        System.out.println(farthest >= n - 1);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(32)` auxiliary storage, i.e. `O(1)` with respect to the input size.
+
+Edge cases: a singleton is reachable; a zero at an unreachable position; the last jump value can be ignored.
+
+### 48. Check Whether Strings Are Anagrams
+
+- Slug: `check-string-anagrams`
+- Primary category: Strings
+- Difficulty: Easy
+
+Statement: Determine whether two strings contain the same characters with identical frequencies. Strings are case-sensitive and contain only ASCII letters `A-Z` and `a-z`.
+
+Input format: two whitespace-separated strings.
+
+Output format: `true` or `false`.
+
+Constraints: each length is in `[0,200000]`; supported characters are ASCII letters.
+
+Examples:
+
+1. `listen silent` → `true`
+2. `Apple apple` → `false`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `a a` | `true` |
+| `ab ba` | `true` |
+| `ab ac` | `false` |
+| `A a` | `false` |
+| `abc bca` | `true` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        String a = in.hasNext() ? in.next() : "";
+        String b = in.hasNext() ? in.next() : "";
+        if (a.length() != b.length()) {
+            System.out.println(false);
+            return;
+        }
+        int[] count = new int[52];
+        for (int i = 0; i < a.length(); i++) count[index(a.charAt(i))]++;
+        for (int i = 0; i < b.length(); i++) count[index(b.charAt(i))]--;
+        for (int value : count) if (value != 0) {
+            System.out.println(false);
+            return;
+        }
+        System.out.println(true);
+    }
+    static int index(char c) {
+        return c >= 'a' ? c - 'a' + 26 : c - 'A';
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(1)` auxiliary storage.
+
+Edge cases: unequal lengths, empty strings, case differences, repeated characters.
+
+### 49. Longest Shared Prefix
+
+- Slug: `longest-shared-prefix`
+- Primary category: Strings
+- Difficulty: Easy
+
+Statement: Given `k` strings, return their longest prefix shared by every string.
+
+Input format: `k`, followed by exactly `k` whitespace-separated strings.
+
+Output format: the prefix on one line, or an empty line for no shared prefix. For `k=0`, output an empty line.
+
+Constraints: `0 <= k <= 10000`; total characters <= 200000; strings contain ASCII letters.
+
+Examples:
+
+1. `3 / flower flow flight` → `fl`
+2. `3 / dog doghouse dogmatic` → `dog`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | *(empty line)* |
+| `1 / alone` | `alone` |
+| `3 / same sample salmon` | `sa` |
+| `3 / A Ab A` | `A` |
+| `3 / abc abd abe` | `ab` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int k = in.nextInt();
+        if (k == 0) {
+            System.out.println();
+            return;
+        }
+        String[] strings = new String[k];
+        for (int i = 0; i < k; i++) strings[i] = in.next();
+        int prefix = strings[0].length();
+        for (int i = 1; i < k && prefix > 0; i++) {
+            int j = 0;
+            while (j < prefix && j < strings[i].length() && strings[0].charAt(j) == strings[i].charAt(j)) j++;
+            prefix = j;
+        }
+        System.out.println(strings[0].substring(0, prefix));
+    }
+}
+```
+
+Complexity: `O(total characters)` time and `O(k)` string storage.
+
+Edge cases: empty set, one string, no shared prefix, and one string being a prefix of another.
+
+### 50. Find the Middle Linked List Node
+
+- Slug: `find-middle-linked-list-node`
+- Primary category: Linked Lists
+- Difficulty: Easy
+
+Statement: Given a singly linked list, return the value of the middle node. For odd length, return the unique middle. For even length, return the second middle node. For an empty list, return `EMPTY`.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integer values.
+
+Output format: one integer or `EMPTY`.
+
+Constraints: `0 <= n <= 200000`; values fit signed 32-bit.
+
+Examples:
+
+1. `5 / 1 2 3 4 5` → `3`
+2. `4 / 1 2 3 4` → `3`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | `EMPTY` |
+| `1 / 7` | `7` |
+| `2 / 1 2` | `2` |
+| `6 / -1 0 1 2 3 4` | `2` |
+| `5 / 5 4 3 2 1` | `3` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        if (n == 0) {
+            System.out.println("EMPTY");
+            return;
+        }
+        int[] values = new int[n];
+        for (int i = 0; i < n; i++) values[i] = in.nextInt();
+        System.out.println(values[n / 2]);
+    }
+}
+```
+
+Complexity: `O(n)` input processing time and `O(n)` storage.
+
+Edge cases: empty, singleton, even and odd lengths, negative values.
+
+### 51. Next Warmer Day
+
+- Slug: `next-warmer-day`
+- Primary category: Stacks and Queues
+- Difficulty: Medium
+
+Statement: For each temperature, return the distance to the next later temperature that is strictly greater, or `0` if none exists.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: exactly `n` integers separated by spaces.
+
+Constraints: `1 <= n <= 200000`; temperatures fit signed 32-bit.
+
+Examples:
+
+1. `4 / 73 74 75 71` → `1 1 0 0`
+2. `5 / 30 40 50 40 30` → `1 1 0 0 0`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `1 / 5` | `0` |
+| `5 / 5 4 3 2 1` | `0 0 0 0 0` |
+| `5 / 1 2 3 4 5` | `1 1 1 1 0` |
+| `6 / 2 2 2 2 3 1` | `4 3 2 1 0 0` |
+| `6 / 1 3 2 4 2 5` | `1 2 1 2 1 0` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int[] temperatures = new int[n];
+        int[] answer = new int[n];
+        for (int i = 0; i < n; i++) temperatures[i] = in.nextInt();
+        Deque<Integer> stack = new ArrayDeque<>();
+        for (int i = 0; i < n; i++) {
+            while (!stack.isEmpty() && temperatures[i] > temperatures[stack.peek()]) {
+                int index = stack.pop();
+                answer[index] = i - index;
+            }
+            stack.push(i);
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            if (i > 0) out.append(' ');
+            out.append(answer[i]);
+        }
+        System.out.println(out);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(n)` auxiliary space.
+
+Edge cases: decreasing list, increasing list, equal temperatures, singleton.
+
+### 52. House Robbery Maximum
+
+- Slug: `house-robbery-maximum`
+- Primary category: Dynamic Programming
+- Difficulty: Medium
+
+Statement: Choose a set of non-adjacent houses to maximize the sum; return that maximum.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: one integer.
+
+Constraints: `0 <= n <= 200000`; values fit signed 32-bit; sums fit signed 64-bit.
+
+Examples:
+
+1. `4 / 1 2 3 1` → `4`
+2. `5 / 2 7 9 3 1` → `12`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | `0` |
+| `1 / -5` | `0` |
+| `5 / 1 2 3 4 5` | `9` |
+| `4 / 5 1 1 5` | `10` |
+| `6 / 3 2 5 10 7 2` | `15` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        long previous2 = 0, previous1 = 0;
+        for (int i = 0; i < n; i++) {
+            long current = Math.max(previous1, previous2 + in.nextLong());
+            previous2 = previous1;
+            previous1 = current;
+        }
+        System.out.println(previous1);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(1)` auxiliary space.
+
+Edge cases: empty, negative values, one element, all adjacent choices, ties.
+
+### 53. Count Provinces
+
+- Slug: `count-provinces`
+- Primary category: Graphs
+- Difficulty: Medium
+
+Statement: Given an undirected graph as an `n x n` adjacency matrix, count connected components.
+
+Input format: `n`, followed by exactly `n*n` whitespace-separated 0/1 values.
+
+Output format: one integer.
+
+Constraints: `1 <= n <= 1000`; total cells <= 1000000; matrix is symmetric and diagonal is ignored.
+
+Examples:
+
+1. `3 / 1 1 0 / 1 1 0 / 0 0 1` → `2`
+2. `4 / 1 1 0 0 / 1 1 1 0 / 0 1 1 0 / 0 0 0 1` → `2`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `1 / 1` | `1` |
+| `3 / 1 0 0 / 0 1 0 / 0 0 1` | `3` |
+| `4 / 1 1 1 1 / 1 1 1 1 / 1 1 1 1 / 1 1 1 1` | `1` |
+| `5 / 1 1 0 0 0 / 1 1 0 0 0 / 0 0 1 1 0 / 0 0 1 1 1 / 0 0 0 1 1` | `2` |
+| `6 / 1 0 0 0 0 0 / 0 1 1 0 0 0 / 0 1 1 0 0 0 / 0 0 0 1 0 0 / 0 0 0 0 1 1 / 0 0 0 0 1 1` | `4` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int[][] matrix = new int[n][n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) matrix[i][j] = in.nextInt();
+        boolean[] visited = new boolean[n];
+        int provinces = 0;
+        for (int start = 0; start < n; start++) if (!visited[start]) {
+            provinces++;
+            Deque<Integer> queue = new ArrayDeque<>();
+            queue.add(start);
+            visited[start] = true;
+            while (!queue.isEmpty()) {
+                int u = queue.remove();
+                for (int v = 0; v < n; v++) if (matrix[u][v] == 1 && !visited[v]) {
+                    visited[v] = true;
+                    queue.add(v);
+                }
+            }
+        }
+        System.out.println(provinces);
+    }
+}
+```
+
+Complexity: `O(n^2)` time and `O(n)` auxiliary space.
+
+Edge cases: no edges, complete graph, multiple components, disconnected pairs.
+
+### 54. Group Strings by Character Pattern
+
+- Slug: `group-strings-by-character-pattern`
+- Primary category: Strings
+- Difficulty: Medium
+
+Statement: Partition strings into groups where a consistent one-to-one character mapping transforms one string into another. The mapping must be bidirectional: no source character maps to two target characters and no target character is used by two source characters. Matching is case-sensitive and supported characters are ASCII letters `A-Z` and `a-z`. Groups are emitted in increasing order of the earliest input index, and strings in a group retain input order.
+
+Input format: `k`, followed by exactly `k` whitespace-separated strings.
+
+Output format: one group per line, with original strings separated by single spaces.
+
+Constraints: `0 <= k <= 10000`; total characters <= 200000; strings contain supported characters and may have different lengths.
+
+Examples:
+
+1. `4 / egg add foo bar` → `egg add foo\nbar`
+2. `4 / abba baab xyz xyz` → `abba baab\nxyz xyz`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | *(no output)* |
+| `3 / abc abc abc` | `abc abc abc` |
+| `4 / ab ac aa ad` | `ab ac ad<br>aa` |
+| `4 / egg add egg add` | `egg add egg add` |
+| `5 / abc cba xyz yzx aaa` | `abc cba xyz yzx<br>aaa` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int k = in.nextInt();
+        if (k == 0) return;
+        String[] words = new String[k];
+        for (int i = 0; i < k; i++) words[i] = in.next();
+        List<List<Integer>> groups = new ArrayList<>();
+        for (int i = 0; i < k; i++) {
+            int assigned = -1;
+            for (int g = 0; g < groups.size(); g++) {
+                if (isomorphic(words[i], words[groups.get(g).get(0)])) {
+                    assigned = g;
+                    break;
+                }
+            }
+            if (assigned < 0) {
+                groups.add(new ArrayList<>());
+                assigned = groups.size() - 1;
+            }
+            groups.get(assigned).add(i);
+        }
+        StringBuilder out = new StringBuilder();
+        for (List<Integer> group : groups) {
+            for (int i = 0; i < group.size(); i++) {
+                if (i > 0) out.append(' ');
+                out.append(words[group.get(i)]);
+            }
+            out.append('\n');
+        }
+        System.out.print(out);
+    }
+    static boolean isomorphic(String a, String b) {
+        if (a.length() != b.length()) return false;
+        Map<Character, Character> forward = new HashMap<>();
+        Map<Character, Character> reverse = new HashMap<>();
+        for (int i = 0; i < a.length(); i++) {
+            char x = a.charAt(i), y = b.charAt(i);
+            if (forward.containsKey(x) && forward.get(x) != y) return false;
+            if (reverse.containsKey(y) && reverse.get(y) != x) return false;
+            forward.put(x, y);
+            reverse.put(y, x);
+        }
+        return true;
+    }
+}
+```
+
+Complexity: worst-case `O(k^2 * L)` time for representative grouping and `O(k*L)` auxiliary storage.
+
+Edge cases: empty set, equal strings, unequal lengths, both-direction collisions, case differences.
+
+### 55. Single Number Appearing Once in Threes
+
+- Slug: `single-number-in-threes`
+- Primary category: Greedy and Bit Manipulation
+- Difficulty: Medium
+
+Statement: Every value occurs exactly three times except one value that occurs exactly once. Return the unique value.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: one integer.
+
+Constraints: `1 <= n <= 200001`; values fit signed 32-bit; exactly one value occurs once and all others occur three times.
+
+Examples:
+
+1. `7 / 2 2 2 9 9 9 5` → `5`
+2. `4 / -1 -1 -1 7` → `7`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `1 / 42` | `42` |
+| `4 / 0 1 1 1` | `0` |
+| `7 / -2147483648 -2147483648 -2147483648 2147483647 2147483647 2147483647 8` | `8` |
+| `10 / 3 3 3 -2 -2 -2 100 100 100 0` | `0` |
+| `7 / 9 9 9 4 4 4 -7` | `-7` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int unique = 0;
+        int[] bitCounts = new int[32];
+        for (int i = 0; i < n; i++) {
+            int value = in.nextInt();
+            for (int bit = 0; bit < 32; bit++) {
+                bitCounts[bit] += (value >>> bit) & 1;
+            }
+        }
+        for (int bit = 0; bit < 32; bit++) {
+            if (bitCounts[bit] % 3 != 0) unique |= 1 << bit;
+        }
+        System.out.println(unique);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(32)` auxiliary storage, i.e. `O(1)` with respect to the input size.
+
+Edge cases: singleton, negative unique value, signed 32-bit boundaries, unique zero.
+
 ## Approved category totals
 
 | Category | Count |
