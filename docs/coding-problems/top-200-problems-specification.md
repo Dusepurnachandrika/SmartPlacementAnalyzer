@@ -294,6 +294,639 @@ Constraints: `n <= 18`, `|ai| <= 10`; every maintained maximum/minimum ending pr
 
 PENDING SOURCE RECOVERY: Full approved statement, examples, hidden tests, and Java reference solution were not recoverable from repository sources.
 
+## Reviewed inventory: Problems 36-45
+
+### 36. Find the Majority Element
+
+- Slug: `find-majority-element`
+- Primary category: Arrays
+- Difficulty: Easy
+
+Statement: Given an array, return the unique value that occurs more than `n/2` times. If no majority value exists, return the literal `NONE`. Candidate selection must be followed by verification. Negative values are allowed, and `-1` can be an array value.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integer values.
+
+Output format: A majority integer, or the literal `NONE` if no majority exists. `NONE` is distinct from integer output, so `-1` remains a valid majority value.
+
+Constraints: `1 <= n <= 200000`; values are signed 32-bit integers.
+
+Edge cases: no majority; one element; negative majority; `-1` as a real majority.
+
+Examples:
+
+1. `7 / 2 2 1 2 2 -1 2` → `2`
+2. `5 / 1 2 3 2 1` → `NONE`
+
+Explanation: Boyer-Moore candidate selection finds a possible majority, then a counting pass verifies it occurs more than `n/2` times.
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `1 / -1` | `-1` |
+| `5 / -1 -1 -1 2 3` | `-1` |
+| `5 / -1 -1 -1 -1 2` | `-1` |
+| `6 / 7 7 7 7 1 1` | `7` |
+| `4 / 0 0 1 2` | `NONE` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int[] values = new int[n];
+        for (int i = 0; i < n; i++) values[i] = in.nextInt();
+
+        int candidate = 0;
+        int count = 0;
+        for (int value : values) {
+            if (count == 0) candidate = value;
+            count += value == candidate ? 1 : -1;
+        }
+
+        count = 0;
+        for (int value : values) if (value == candidate) count++;
+        System.out.println(count > n / 2 ? Integer.toString(candidate) : "NONE");
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(1)` auxiliary space.
+
+### 37. Move All Zeroes to the End
+
+- Slug: `move-zeroes-to-end`
+- Primary category: Arrays
+- Difficulty: Easy
+
+Statement: Move every zero to the end of the array while preserving the relative left-to-right order of nonzero values. Modify the array in place using constant auxiliary space.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: Exactly `n` integers separated by one space.
+
+Constraints: `0 <= n <= 200000`; values are signed 32-bit integers.
+
+Edge cases: empty array, no zeroes, all zeroes, negative values, singleton.
+
+Examples:
+
+1. `5 / 0 1 0 3 12` → `1 3 12 0 0`
+2. `6 / -2 0 0 5 1 0` → `-2 5 1 0 0 0`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | *(empty output)* |
+| `1 / 0` | `0` |
+| `5 / 1 2 3 4 5` | `1 2 3 4 5` |
+| `4 / 0 0 0 0` | `0 0 0 0` |
+| `5 / 3 -1 0 2 0` | `3 -1 2 0 0` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int[] values = new int[n];
+        for (int i = 0; i < n; i++) values[i] = in.nextInt();
+
+        int write = 0;
+        for (int value : values) if (value != 0) values[write++] = value;
+        while (write < n) values[write++] = 0;
+
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            if (i > 0) out.append(' ');
+            out.append(values[i]);
+        }
+        if (n > 0) System.out.println(out);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(1)` auxiliary space.
+
+### 38. Find the Missing Number
+
+- Slug: `find-missing-number`
+- Primary category: Arrays
+- Difficulty: Easy
+
+Statement: The input contains `n` distinct values drawn from `[0,n]`, with exactly one value missing. Return the missing value.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: One integer.
+
+Constraints: `0 <= n <= 200000`; values fit signed 32-bit and are exactly the range `[0,n]` minus one. `n(n+1)/2` must fit signed 64-bit.
+
+Edge cases: empty input list means n=0 and the missing value is 0; missing 0; missing n; reversed input.
+
+Examples:
+
+1. `3 / 3 0 1` → `2`
+2. `4 / 0 1 2 4` → `3`
+
+Explanation: XOR all values and all indices `0..n`, or use the 64-bit range sum minus the input sum. XOR avoids overflow and is used below.
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | `0` |
+| `1 / 1` | `0` |
+| `1 / 0` | `1` |
+| `5 / 5 3 1 0 2` | `4` |
+| `5 / 0 1 2 3 4` | `5` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int missing = n;
+        for (int i = 0; i < n; i++) missing ^= i ^ in.nextInt();
+        System.out.println(missing);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(1)` auxiliary space.
+
+### 39. Find the Duplicate Number
+
+- Slug: `find-duplicate-number`
+- Primary category: Arrays
+- Difficulty: Medium
+
+Statement: The input contains `n+1` values, each in `[1,n]`, exactly one distinct value is duplicated, and that value may occur more than twice. Return the duplicated value.
+
+Input format: `n+1`, followed by exactly `n+1` whitespace-separated integers. Here `n` is inferred as the largest allowed value and must equal the number of values minus one.
+
+Output format: One integer.
+
+Constraints: `1 <= n <= 200000`; values are in `[1,n]`.
+
+Assumptions for Floyd: treat each value as a direct 1-based next-node index in the length `n+1` array. The array’s functional graph has a tail and cycle, and repeated values lead to the cycle entry, which is the duplicate. Index 0 is the graph entry and is reached through `values[0]`; the reference implementation below uses the standard reset to `values[0]`.
+
+Edge cases: duplicate 1, duplicate n, repeated three or more times, permuted input.
+
+Examples:
+
+1. `5 / 3 1 3 4 2` → `3`
+2. `5 / 1 3 4 2 2` → `2`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `2 / 1 1` | `1` |
+| `4 / 3 1 3 3` | `3` |
+| `5 / 2 2 2 3 1` | `2` |
+| `6 / 5 4 3 2 1 1` | `1` |
+| `6 / 1 2 3 4 5 3` | `3` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int size = in.nextInt();
+        int[] values = new int[size];
+        for (int i = 0; i < size; i++) values[i] = in.nextInt();
+
+        int slow = values[0];
+        int fast = values[0];
+        do {
+            slow = values[slow];
+            fast = values[values[fast]];
+        } while (slow != fast);
+
+        slow = values[0];
+        while (slow != fast) {
+            slow = values[slow];
+            fast = values[fast];
+        }
+        System.out.println(slow);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(1)` auxiliary space.
+
+### 40. Sort an Array of Three Values
+
+- Slug: `sort-array-three-values`
+- Primary category: Arrays
+- Difficulty: Easy
+
+Statement: Sort an array containing only 0, 1, and 2 in ascending order in place using the Dutch National Flag algorithm.
+
+Input format: `n`, followed by exactly `n` whitespace-separated values.
+
+Output format: Exactly `n` values separated by spaces.
+
+Constraints: `0 <= n <= 200000`; every value is 0, 1, or 2.
+
+Edge cases: empty; already sorted; reverse; all one value; only 0 and 2.
+
+Examples:
+
+1. `6 / 2 0 2 1 1 0` → `0 0 1 1 2 2`
+2. `5 / 1 0 1 2 0` → `0 0 1 1 2`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | *(empty output)* |
+| `1 / 1` | `1` |
+| `6 / 0 0 0 0 0 0` | `0 0 0 0 0 0` |
+| `6 / 2 2 2 1 1 0` | `0 1 1 2 2 2` |
+| `7 / 2 1 0 2 1 0 2` | `0 0 1 1 2 2 2` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int[] values = new int[n];
+        for (int i = 0; i < n; i++) values[i] = in.nextInt();
+
+        int low = 0, middle = 0, high = n;
+        while (middle < high) {
+            if (values[middle] == 0) {
+                int temp = values[low];
+                values[low++] = values[middle];
+                values[middle++] = temp;
+            } else if (values[middle] == 2) {
+                int temp = values[middle];
+                values[middle] = values[--high];
+                values[high] = temp;
+            } else {
+                middle++;
+            }
+        }
+
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            if (i > 0) out.append(' ');
+            out.append(values[i]);
+        }
+        if (n > 0) System.out.println(out);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(1)` auxiliary space.
+
+### 41. Maximum Circular Subarray Sum
+
+- Slug: `maximum-circular-subarray-sum`
+- Primary category: Arrays
+- Difficulty: Hard
+
+Statement: Find the maximum sum of a nonempty circular contiguous segment. The segment may wrap from the end to the beginning. All-negative arrays are handled specially by maximum Kadane and must not produce an empty segment.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: One integer.
+
+Constraints: `1 <= n <= 200000`; values are in `[-2147483648, 2147483647]`. The maximum absolute accumulated sum is at most `n * 2147483647`, approximately `4.295e14`, so all Kadane/current sums, the total, and `total - minSum` fit signed 64-bit. This assumes the problem's stated Java `long` implementation.
+
+Edge cases: all negative, mixed signs, wrap, no wrap, zero values.
+
+Examples:
+
+1. `4 / 1 -2 3 -2` → `3`
+2. `5 / 5 -3 5 -3 5` → `12`
+
+Approach: maximum Kadane gives the non-wrapping answer; minimum Kadane and total minus minimum segment gives the wrapping answer. If every value is negative, return maximum Kadane.
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `3 / -3 -2 -3` | `-2` |
+| `1 / -5` | `-5` |
+| `4 / 1 2 3 4` | `10` |
+| `5 / 8 -1 3 4 -2` | `14` |
+| `5 / -1 -2 -3 -4 5` | `5` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        long[] values = new long[n];
+        long total = 0;
+        for (int i = 0; i < n; i++) {
+            values[i] = in.nextLong();
+            total += values[i];
+        }
+
+        long maxEnding = values[0], maxSum = values[0];
+        long minEnding = values[0], minSum = values[0];
+        boolean allNegative = values[0] < 0;
+        for (int i = 1; i < n; i++) {
+            allNegative &= values[i] < 0;
+            maxEnding = Math.max(values[i], maxEnding + values[i]);
+            maxSum = Math.max(maxSum, maxEnding);
+            minEnding = Math.min(values[i], minEnding + values[i]);
+            minSum = Math.min(minSum, minEnding);
+        }
+        if (allNegative) {
+            System.out.println(maxSum);
+        } else {
+            System.out.println(Math.max(maxSum, total - minSum));
+        }
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(n)` auxiliary array space.
+
+### 42. Equilibrium Index
+
+- Slug: `find-equilibrium-index`
+- Primary category: Arrays
+- Difficulty: Easy
+
+Statement: Return the smallest zero-based index whose sum strictly to the left equals the sum strictly to the right. Return `-1` if no index exists. Negative values are supported.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: One integer.
+
+Constraints: `1 <= n <= 200000`; values fit signed 32-bit; sums fit signed 64-bit.
+
+Edge cases: one element; negative values; zeros; multiple equilibria.
+
+Examples:
+
+1. `3 / 1 -1 1` → `0`
+2. `4 / 1 0 -1 2` → `1`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `1 / 0` | `0` |
+| `3 / 1 2 3` | `-1` |
+| `5 / 1 -1 0 -1 1` | `2` |
+| `4 / 1 -1 1 -1` | `-1` |
+| `6 / 0 0 0 0 0 0` | `0` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        long[] values = new long[n];
+        long total = 0;
+        for (int i = 0; i < n; i++) {
+            values[i] = in.nextLong();
+            total += values[i];
+        }
+
+        long left = 0;
+        for (int i = 0; i < n; i++) {
+            long right = total - left - values[i];
+            if (left == right) {
+                System.out.println(i);
+                return;
+            }
+            left += values[i];
+        }
+        System.out.println(-1);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(n)` auxiliary storage for the input (or `O(1)` if the input is processed a second time).
+
+### 43. Array Leaders
+
+- Slug: `find-array-leaders`
+- Primary category: Arrays
+- Difficulty: Easy
+
+Statement: An element is a leader if it is greater than or equal to every element to its right. The rightmost element is always a leader. Output leaders in original left-to-right order. Equal values are leaders when they have no greater value to their right.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: Leader values separated by spaces in left-to-right order.
+
+Constraints: `1 <= n <= 200000`; values are signed 32-bit.
+
+Examples:
+
+1. `6 / 16 17 4 3 5 2` → `17 5 2`
+2. `5 / 1 2 3 2 1` → `3 2 1`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `1 / 7` | `7` |
+| `5 / 1 2 3 4 5` | `5` |
+| `5 / 5 4 3 2 1` | `5 4 3 2 1` |
+| `6 / 4 4 4 2 2 1` | `4 4 4 2 2 1` |
+| `7 / 9 -1 9 0 0 5 -2` | `9 9 5 -2` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        int[] values = new int[n];
+        for (int i = 0; i < n; i++) values[i] = in.nextInt();
+
+        int[] leaders = new int[n];
+        int count = 0;
+        int rightMaximum = values[n - 1];
+        for (int i = n - 1; i >= 0; i--) {
+            if (values[i] >= rightMaximum) {
+                leaders[count++] = values[i];
+                rightMaximum = values[i];
+            }
+        }
+
+        StringBuilder out = new StringBuilder();
+        for (int i = count - 1; i >= 0; i--) {
+            if (i != count - 1) out.append(' ');
+            out.append(leaders[i]);
+        }
+        System.out.println(out);
+    }
+}
+```
+
+Complexity: `O(n)` time and `O(n)` auxiliary storage.
+
+### 44. Merge Two Sorted Arrays In Place
+
+- Slug: `merge-sorted-arrays-in-place`
+- Primary category: Arrays
+- Difficulty: Medium
+
+Statement: The first array has capacity `m+n`: its first `m` entries are populated and its remaining `n` slots are unused. Merge the second sorted array into it in ascending order. The capacity slots are represented in input as ignored zero placeholders. Merge from the end.
+
+Input format: `m n`, then exactly `m+n` first-array capacity values (the last `n` are placeholders), then exactly `n` second-array values.
+
+Output format: Exactly `m+n` resulting values separated by spaces.
+
+Constraints: `0 <= m,n <= 100000`; `m+n <= 200000`; values fit signed 32-bit.
+
+Edge cases: first empty, second empty, duplicate values, reverse interleaving.
+
+Examples:
+
+1. `3 3 / 1 2 3 0 0 0 / 2 5 6` → `1 2 2 3 5 6`
+2. `2 3 / 1 4 0 0 0 / 1 2 3` → `1 1 2 3 4`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0 2 / 0 0 / 1 2` | `1 2` |
+| `3 0 / 1 2 3 /` | `1 2 3` |
+| `3 3 / 1 2 3 0 0 0 / 1 2 3` | `1 1 2 2 3 3` |
+| `3 3 / 1 4 7 0 0 0 / 2 3 8` | `1 2 3 4 7 8` |
+| `4 2 / -3 -1 2 5 0 0 / -2 4` | `-3 -2 -1 2 4 5` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int m = in.nextInt();
+        int n = in.nextInt();
+        int[] first = new int[m + n];
+        for (int i = 0; i < m + n; i++) first[i] = in.nextInt();
+        int[] second = new int[n];
+        for (int i = 0; i < n; i++) second[i] = in.nextInt();
+
+        int i = m - 1;
+        int j = n - 1;
+        int write = m + n - 1;
+        while (i >= 0 && j >= 0) {
+            if (first[i] >= second[j]) first[write--] = first[i--];
+            else first[write--] = second[j--];
+        }
+        while (j >= 0) first[write--] = second[j--];
+
+        StringBuilder out = new StringBuilder();
+        for (int k = 0; k < m + n; k++) {
+            if (k > 0) out.append(' ');
+            out.append(first[k]);
+        }
+        if (m + n > 0) System.out.println(out);
+    }
+}
+```
+
+Complexity: `O(m+n)` time and `O(1)` auxiliary space.
+
+### 45. Longest Consecutive Sequence
+
+- Slug: `longest-consecutive-sequence`
+- Primary category: Hashing
+- Difficulty: Medium
+
+Statement: Return the length of the longest set of consecutive integer values. Input order is irrelevant and duplicates do not increase the length. Use a hash set and expected `O(n)` time. Check neighbors without overflowing: only compare `value == Integer.MAX_VALUE` before `value + 1`, and similarly for `Integer.MIN_VALUE`.
+
+Input format: `n`, followed by exactly `n` whitespace-separated integers.
+
+Output format: One integer.
+
+Constraints: `0 <= n <= 200000`; values are signed 32-bit.
+
+Examples:
+
+1. `6 / 100 4 200 1 3 2` → `4`
+2. `7 / 0 3 7 2 5 8 6` → `4`
+
+Hidden tests:
+
+| Input | Expected |
+|---|---|
+| `0` | `0` |
+| `1 / 5` | `1` |
+| `6 / 1 2 2 3 100 101` | `3` |
+| `5 / 2147483647 2147483646 2147483645 -2147483648 -2147483647` | `3` |
+| `6 / 9 1 4 7 3 2` | `4` |
+
+Java reference:
+
+```java
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        int n = in.nextInt();
+        Set<Integer> values = new HashSet<>();
+        for (int i = 0; i < n; i++) values.add(in.nextInt());
+
+        int answer = 0;
+        for (int value : values) {
+            boolean hasPrevious;
+            if (value == Integer.MIN_VALUE) hasPrevious = false;
+            else hasPrevious = values.contains(value - 1);
+            if (!hasPrevious) {
+                int length = 1;
+                int next = value;
+                while (next != Integer.MAX_VALUE && values.contains(next + 1)) {
+                    next++;
+                    length++;
+                }
+                answer = Math.max(answer, length);
+            }
+        }
+        System.out.println(answer);
+    }
+}
+```
+
+Complexity: Expected `O(n)` time and `O(n)` auxiliary space.
+
 ## Approved category totals
 
 | Category | Count |
@@ -311,4 +944,4 @@ PENDING SOURCE RECOVERY: Full approved statement, examples, hidden tests, and Ja
 | Greedy and Bit Manipulation | 15 |
 | **Total** | **200** |
 
-Problems 36-200 are pending specification. Names, statements, examples, hidden tests, and solutions must not be invented in this document.
+Problems 46-200 are pending specification. Names, statements, examples, hidden tests, and solutions must not be invented in this document.
